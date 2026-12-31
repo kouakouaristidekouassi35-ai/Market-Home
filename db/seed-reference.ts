@@ -61,7 +61,8 @@ export async function seedReference(url: string) {
     description: 'Le rayon tenu par Market Home.', approved_at: new Date() })} on conflict do nothing`
 
   const { ADMIN_EMAIL, ADMIN_PASSWORD } = process.env
-  if (ADMIN_EMAIL && ADMIN_PASSWORD && !(await sql`select 1 from users where email = ${ADMIN_EMAIL}`).length) {
+  // Premier administrateur seulement : s'il change d'email, la mise en ligne suivante ne recrée pas l'ancien accès
+  if (ADMIN_EMAIL && ADMIN_PASSWORD && !(await sql`select 1 from user_roles where role = 'admin' union all select 1 from users where email = ${ADMIN_EMAIL}`).length) {
     if (ADMIN_PASSWORD.length < 12) throw new Error('ADMIN_PASSWORD : 12 caractères minimum')
     const [u] = await sql`insert into users(email, password_hash) values (${ADMIN_EMAIL}, ${hash(ADMIN_PASSWORD)}) returning id`
     await sql`insert into profiles(user_id, full_name) values (${u.id}, 'Administration')`

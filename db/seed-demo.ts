@@ -11,6 +11,8 @@ export async function seedDemo(url: string) {
   const dir = join(import.meta.dirname, 'photos')
   const credits = JSON.parse(readFileSync(join(dir, 'credits.json'), 'utf8')) as Record<string, { alt: string; author: string; license: string; url: string }>
   if ((await sql`select 1 from products where is_demo limit 1`).length) { console.log('Catalogue de démonstration déjà présent'); return sql.end() }
+  // Supprimée depuis l'administration, la démonstration ne revient jamais à la mise en ligne suivante
+  if ((await sql`select 1 from audit_log where action = 'demonstration.purge' limit 1`).length) { console.log('Démonstration supprimée par un administrateur : rien à charger'); return sql.end() }
   await sql.begin(async (tx) => {
     const photos = new Map<string, string | null>()
     const photo = async (key: string) => {
