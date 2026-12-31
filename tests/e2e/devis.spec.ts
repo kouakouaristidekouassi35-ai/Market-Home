@@ -24,6 +24,6 @@ test('demande de devis : le client écrit, l’équipe répond, le client voit l
   await client.goto('/compte/demandes')
   await expect(client.getByText('voici notre proposition')).toBeVisible()
   expect(await client.content()).not.toContain('note-interne-secrete')
-  await signup(autre, 'Autre Client', '0104040404'); await autre.goto('/compte/demandes')
+  await signup(autre, 'Autre Client', '0105050505'); await autre.goto('/compte/demandes')
   await expect(autre.getByText('voici notre proposition')).toHaveCount(0)
 })
