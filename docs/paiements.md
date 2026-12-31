@@ -12,7 +12,9 @@ Les connecteurs Wave et CinetPay sont écrits d'après leur documentation publiq
 
 Wave ne rembourse par API que la totalité d'un paiement. Un remboursement partiel (une seule commande d'un panier à plusieurs vendeurs) apparaît dans `/admin/paiements` et se fait à la main.
 
-## Orange Money, MTN Mobile Money, Moov Money (CinetPay)
+## Wave, Orange Money, MTN Mobile Money, Moov Money (CinetPay)
+
+Un seul compte CinetPay couvre les quatre moyens. Si `WAVE_API_KEY` est aussi renseignée, Wave passe en direct.
 
 1. Ouvrir un compte marchand CinetPay et faire valider le dossier de l'entreprise.
 2. Relever la clé d'API, l'identifiant de site et la clé secrète : `CINETPAY_API_KEY`, `CINETPAY_SITE_ID`, `CINETPAY_SECRET_KEY`.

@@ -7,7 +7,7 @@ import { GET as cron } from '@/app/api/cron/expiration/route'
 import { adminMove, agentMove, applyPartner, assignAgent, createPayout, makeAgent, moderate, partnerMove, saveResource, setPartnerStatus } from '@/app/pro-actions'
 import { forUser, sql, system } from '@/lib/db'
 import { expireOrders, moveOrder } from '@/lib/orders'
-import { openPayment } from '@/lib/payments'
+import { openPayment, providerFor } from '@/lib/payments'
 import { sandboxEvent, signSandbox } from '@/lib/payments/sandbox'
 import { ADMIN_URL, STAFF } from '../db'
 
@@ -224,6 +224,15 @@ describe('paiements', () => {
     const { p } = await order(await person(), [(await variant(db`true`)).id]), other = await person()
     expect(await openPayment(p.checkout_id, other.id, 'wave')).toHaveProperty('error')
     expect(await as(other, () => simulatePayment(p.reference, 'succeeded'))).toHaveProperty('error')
+  })
+  test('CinetPay seul couvre les quatre moyens, Wave en direct passe devant', () => {
+    const cles = { PAYMENT_MODE: 'live', CINETPAY_API_KEY: 'a', CINETPAY_SITE_ID: 'b', CINETPAY_SECRET_KEY: 'c' }, avant = Object.keys(cles).map((k) => [k, process.env[k]] as const), wave = process.env.WAVE_API_KEY
+    Object.assign(process.env, cles); process.env.WAVE_API_KEY = ''
+    try {
+      for (const m of ['wave', 'orange_money', 'mtn_money', 'moov_money'] as const) expect(providerFor(m)?.key).toBe('cinetpay')
+      process.env.WAVE_API_KEY = 'cle'
+      expect(providerFor('wave')?.key).toBe('wave')
+    } finally { for (const [k, v] of [...avant, ['WAVE_API_KEY', wave] as const]) if (v === undefined) delete process.env[k]; else process.env[k] = v }
   })
   test('en mode réel, le paiement de test est coupé et Wave vérifie sa signature', async () => {
     const { p } = await order(await person(), [(await variant(db`true`)).id])

@@ -37,7 +37,7 @@ async function une(p, path) {
   pages[path] = { t: d.t, h: ecrit(d.h), r: ecrit(d.r), m: ecrit(d.m), f: ecrit(d.f), v: etats.map(ecrit), nom: d.nom, image: d.image && image(decodeURIComponent(d.image)), prix: d.prix }
 }
 const noms = {}
-function image(u) { if (!images.has(u)) images.set(u, `img/${/^\/(scene|accueil)\//.test(u) ? u.slice(1).replace('/', '-') : `${u.split('/').pop().slice(0, 13)}.webp`}`); return images.get(u) }
+function image(u) { if (!images.has(u)) images.set(u, `img/${u.startsWith('/scene/') ? u.slice(7) : u.startsWith('/accueil/') ? `accueil-${u.slice(9)}` : `${u.split('/').pop().slice(0, 13)}.webp`}`); return images.get(u) }
 await Promise.all([1, 2, 3, 4].map(async () => {
   const p = await ctx.newPage()
   for (;;) { const x = file.shift(); if (!x) { if (!encours) return; await p.waitForTimeout(60); continue } encours++; try { await une(p, x) } finally { encours-- } }

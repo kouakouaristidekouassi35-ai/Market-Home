@@ -1,7 +1,7 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
 import { SignatureError, type PaymentProvider } from './types'
 
-// D'après https://docs.cinetpay.com (Checkout v2). Couvre Orange Money, MTN et Moov.
+// D'après https://docs.cinetpay.com (Checkout v2). Couvre Orange Money, MTN, Moov et Wave (Wave en direct passe devant si sa clé existe).
 const post = async (path: string, body: object) => {
   const r = await fetch(`https://api-checkout.cinetpay.com/v2/${path}`, {
     method: 'POST', signal: AbortSignal.timeout(15000), headers: { 'Content-Type': 'application/json', 'User-Agent': 'MarketHome/1.0' },
@@ -13,7 +13,7 @@ const FIELDS = ['cpm_site_id', 'cpm_trans_id', 'cpm_trans_date', 'cpm_amount', '
   'cpm_language', 'cpm_version', 'cpm_payment_config', 'cpm_page_action', 'cpm_custom', 'cpm_designation', 'cpm_error_message']
 
 export const cinetpay: PaymentProvider = {
-  key: 'cinetpay', sandbox: false, methods: ['orange_money', 'mtn_money', 'moov_money'],
+  key: 'cinetpay', sandbox: false, methods: ['wave', 'orange_money', 'mtn_money', 'moov_money'],
   configured: () => process.env.PAYMENT_MODE === 'live' && !!process.env.CINETPAY_API_KEY && !!process.env.CINETPAY_SITE_ID && !!process.env.CINETPAY_SECRET_KEY,
   async create(p, urls) {
     const r = await post('payment', { transaction_id: p.reference, amount: p.amount, currency: 'XOF', channels: 'MOBILE_MONEY', lang: 'fr',
