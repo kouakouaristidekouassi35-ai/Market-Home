@@ -20,11 +20,11 @@ export async function openPayment(checkoutId: string, userId: string, method: Me
   const made = await system(async (tx) => {
     const [c] = await tx`select * from checkouts where id = ${checkoutId} and user_id = ${userId} for update`
     if (!c) return { error: 'Commande introuvable.' }
-    const [due] = await tx`select coalesce(sum(total), 0)::int as amount, bool_or(expires_at < now()) as late from orders where checkout_id = ${c.id} and status = 'pending'`
+    const [due] = await tx`select coalesce(sum(total), 0)::int as amount, array_agg(id) as ids, bool_or(expires_at < now()) as late from orders where checkout_id = ${c.id} and status = 'pending'`
     if (!due.amount || due.late) return { error: 'Cette commande n’attend plus de paiement.' }
     const old = await tx<PaymentRow[]>`update payments set status = 'cancelled', updated_at = now() where checkout_id = ${c.id} and status in ('pending','processing') returning *`
-    const [p] = await tx<PaymentRow[]>`insert into payments(reference, checkout_id, user_id, method, provider, amount, is_sandbox)
-      values (${'MHP' + randomBytes(8).toString('hex').toUpperCase()}, ${c.id}, ${userId}, ${method}, ${provider.key}, ${due.amount}, ${provider.sandbox}) returning *`
+    const [p] = await tx<PaymentRow[]>`insert into payments(reference, checkout_id, user_id, method, provider, amount, order_ids, is_sandbox)
+      values (${'MHP' + randomBytes(8).toString('hex').toUpperCase()}, ${c.id}, ${userId}, ${method}, ${provider.key}, ${due.amount}, ${due.ids}::uuid[], ${provider.sandbox}) returning *`
     return { p, old }
   })
   if ('error' in made) return { error: made.error! }
@@ -86,7 +86,7 @@ export async function applyEvent(providerKey: string, e: ProviderEvent): Promise
         await tx`insert into order_events(order_id, from_status, to_status, note) values (${o.id}, 'pending', 'paid', ${'Paiement ' + p.reference})`
         for (const m of await tx`select user_id from partner_members where partner_id = ${o.partner_id}`)
           await notify(tx, m.user_id, 'Nouvelle commande', `${o.number} est payée et attend votre validation.`, `/partenaire/commandes/${o.id}`)
-      } else if (o.status === 'cancelled') late.push({ p, orderId: o.id, amount: o.total }) // payé après expiration
+      } else if (o.status === 'cancelled' && p.order_ids.includes(o.id)) late.push({ p, orderId: o.id, amount: o.total }) // annulée après l'ouverture de ce paiement, donc réellement payée
     }
     await notify(tx, p.user_id, 'Paiement confirmé', `Votre paiement ${p.reference} est confirmé.`, `/commande/${p.checkout_id}`)
     return done('succeeded', p.id, late)

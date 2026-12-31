@@ -3,7 +3,7 @@ import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { z } from 'zod'
 import { allow, checkPassword, clientIp, cookieOpts, endSession, getUser, hashPassword, requireUser, safeNext, sha, startSession } from '@/lib/auth'
-import { cartId, currentCart, mergeGuestCart, readCart, type Cart } from '@/lib/cart'
+import { cartId, cartOwner, currentCart, mergeGuestCart, readCart, type Cart } from '@/lib/cart'
 import { audit, forUser, system } from '@/lib/db'
 import { phoneCI, type Method } from '@/lib/format'
 import { addressSchema, moveOrder, placeOrder } from '@/lib/orders'
@@ -32,11 +32,12 @@ export async function addToCart(input: { variantId?: string; mealId?: string; op
   const p = z.object({ variantId: z.uuid().optional(), mealId: z.uuid().optional(), options: z.array(z.uuid()).max(30).default([]), note: z.string().trim().max(200).optional(), qty: z.number().int().min(1).max(99) }).safeParse(input)
   if (!p.success) return { cart: await currentCart(), error: 'Article invalide.' }
   const { variantId, mealId, options, note, qty } = p.data
+  const owner = await cartOwner()
   const error = await system(async (tx) => {
     if (variantId) {
       const [v] = await tx`select v.stock from v_variants v join v_products p on p.id = v.product_id where v.id = ${variantId}`
       if (!v) return 'Ce produit n’est plus en vente.'
-      const id = await cartId(tx, true)
+      const id = await cartId(tx, owner, true)
       const [cur] = await tx`select qty from cart_items where cart_id = ${id} and variant_id = ${variantId}`
       const want = (cur?.qty ?? 0) + qty
       if (want > v.stock) return v.stock ? `Stock limité à ${v.stock}${cur ? `, vous en avez déjà ${cur.qty}` : ''}.` : 'Rupture de stock.'
@@ -48,7 +49,7 @@ export async function addToCart(input: { variantId?: string; mealId?: string; op
       const groups = await tx`select o.name, o.min_select, o.max_select, (select count(*)::int from meal_option_values v where v.option_id = o.id and v.is_available and v.id = any(${options}::uuid[])) as n from meal_options o where o.meal_id = ${mealId}`
       for (const g of groups) if (g.n < g.min_select || g.n > g.max_select) return `${g.name} : ${g.n < g.min_select ? 'faites un choix' : `${g.max_select} choix au maximum`}.`
       if (groups.reduce((n, g) => n + g.n, 0) !== new Set(options).size) return 'Une option n’est plus disponible.'
-      const id = await cartId(tx, true)
+      const id = await cartId(tx, owner, true)
       const sorted = [...new Set(options)].sort()
       const [same] = await tx`update cart_items set qty = least(99, qty + ${qty}) where cart_id = ${id} and meal_id = ${mealId} and options = ${sorted}::uuid[] and note is not distinct from ${note || null} returning id`
       if (!same) await tx`insert into cart_items(cart_id, meal_id, options, note, qty) values (${id}, ${mealId}, ${sorted}::uuid[], ${note || null}, ${qty})`
@@ -58,8 +59,9 @@ export async function addToCart(input: { variantId?: string; mealId?: string; op
 }
 export async function setQty(itemId: string, qty: number): Promise<CartReply> {
   const ok = z.uuid().safeParse(itemId).success && Number.isInteger(qty) && qty >= 0 && qty <= 99
+  const owner = await cartOwner()
   if (ok) await system(async (tx) => {
-    const id = await cartId(tx, false)
+    const id = await cartId(tx, owner, false)
     if (!id) return
     if (qty === 0) await tx`delete from cart_items where id = ${itemId} and cart_id = ${id}`
     else await tx`update cart_items set qty = ${qty} where id = ${itemId} and cart_id = ${id}`
@@ -119,12 +121,16 @@ export async function login(_: State, f: FormData): Promise<State> {
   const id = String(f.get('id') ?? '').trim().toLowerCase(), pw = String(f.get('password') ?? '')
   const values = { id }
   if (!id || !pw) return { error: 'Indiquez votre identifiant et votre mot de passe.', values }
-  if (!(await allow(`login-ip:${await clientIp()}`, 30, 900)) || !(await allow(`login:${sha(id)}`, 8, 900))) return { error: 'Trop de tentatives. Réessayez dans 15 minutes.', values }
+  const blocked = { error: 'Trop de tentatives. Réessayez dans 15 minutes.', values }
+  if (!(await allow(`login-ip:${await clientIp()}`, 30, 900))) return blocked
   const phone = phoneCI(id)
   const [u] = await system((tx) => tx`select id, password_hash, status from users where ${phone ? tx`phone = ${phone}` : tx`email = ${id}`}`)
+  // Une seule limite par compte, quelle que soit l'écriture du numéro ou l'usage de l'email
+  const quota = `login:${sha(u?.id ?? phone ?? id)}`
+  if (!(await allow(quota, 8, 900))) return blocked
   if (!(await checkPassword(pw, u?.password_hash)) || u.status !== 'active') return { error: 'Identifiant ou mot de passe incorrect.', values }
   const home = await system(async (tx) => {
-    await tx`delete from rate_limits where key = ${`login:${sha(id)}`}`
+    await tx`delete from rate_limits where key = ${quota}`
     await mergeGuestCart(tx, u.id)
     await startSession(tx, u.id)
     const [r] = await tx`select exists (select 1 from user_roles ur join roles r on r.key = ur.role where ur.user_id = ${u.id} and cardinality(r.permissions) > 0) as staff,
@@ -260,16 +266,15 @@ export async function payAgain(checkoutId: string, method: Method) {
 export async function cancelOrder(orderId: string) {
   const u = await requireUser()
   if (!z.uuid().safeParse(orderId).success) return { error: 'Commande introuvable.' }
-  const [o] = await forUser(u.id, (tx) => tx`select status from orders where id = ${orderId} and user_id = ${u.id}`)
+  const [o] = await forUser(u.id, (tx) => tx`select 1 from orders where id = ${orderId} and user_id = ${u.id}`)
   if (!o) return { error: 'Commande introuvable.' }
-  if (!['pending', 'paid'].includes(o.status)) return { error: 'Le vendeur a déjà accepté cette commande : contactez le service client.' }
-  return moveOrder(orderId, 'cancelled', u.id, 'Annulée par le client')
+  return moveOrder(orderId, 'cancelled', u.id, 'Annulée par le client', { only: ['pending', 'paid'], otherwise: 'Cette commande ne peut plus être annulée ici : contactez le service client.' })
 }
 export async function quoteFor(addressId: string | null): Promise<Cart> {
   const u = await requireUser('/commander')
   return system(async (tx) => {
     const [a] = addressId && z.uuid().safeParse(addressId).success ? await tx`select city_id, commune_id from addresses where id = ${addressId} and user_id = ${u.id}` : []
-    return readCart(tx, await cartId(tx, false), a ? { cityId: a.city_id, communeId: a.commune_id } : null)
+    return readCart(tx, await cartId(tx, u.id, false), a ? { cityId: a.city_id, communeId: a.commune_id } : null)
   })
 }
 /** Bac à sable uniquement : émet le webhook signé que le prestataire enverrait en production. */

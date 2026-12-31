@@ -136,6 +136,46 @@ describe('commande et stock', () => {
     expect((await db`select amount, status from refunds where order_id = ${orders[0].id}`)[0]).toEqual({ amount: orders[0].total, status: 'succeeded' })
     expect((await db`select status from payments where id = ${p.id}`)[0].status).toBe('refunded')
   })
+  test('une commande annulée avant un nouveau paiement n’est pas remboursée', async () => {
+    const w = await person(), a = await variant(db`p.partner_id = ${house}`), b = await variant(db`p.partner_id = ${shop}`)
+    const { p, orders } = await order(w, [a.id, b.id])
+    expect(await as(w, () => cancelOrder(orders[0].id))).toEqual({})
+    const r = await openPayment(p.checkout_id, w.id, 'wave') as { url: string }
+    const [p2] = await db`select * from payments where reference = ${r.url.split('/').pop()!}`
+    expect(p2.amount).toBe(orders[1].total)
+    expect(await pay(p2)).toBe('succeeded')
+    expect(await status(orders[1].id)).toBe('paid')
+    expect(await db`select 1 from refunds where payment_id = ${p2.id}`).toHaveLength(0)
+    expect((await db`select status, refunded from payments where id = ${p2.id}`)[0]).toEqual({ status: 'succeeded', refunded: 0 })
+  })
+  test('une commande annulée pendant le paiement est remboursée une seule fois', async () => {
+    const w = await person(), a = await variant(db`p.partner_id = ${house}`), b = await variant(db`p.partner_id = ${shop}`)
+    const { p, orders } = await order(w, [a.id, b.id])
+    expect(await as(w, () => cancelOrder(orders[0].id))).toEqual({})
+    expect(await pay(p)).toBe('succeeded')
+    expect(await db`select order_id, amount from refunds where payment_id = ${p.id}`).toEqual([{ order_id: orders[0].id, amount: orders[0].total }])
+    expect((await db`select refunded from payments where id = ${p.id}`)[0].refunded).toBe(orders[0].total)
+  })
+  test('le client ne peut plus annuler si le vendeur accepte au même instant', async () => {
+    const w = await person(), { p, orders: [o] } = await order(w, [(await variant(db`true`)).id])
+    await pay(p)
+    // Le vendeur tient la commande pendant que l'annulation du client attend son tour
+    let cancel!: Promise<unknown>
+    await db.begin(async (tx) => {
+      await tx`update orders set status = 'accepted' where id = ${o.id}`
+      cancel = as(w, () => cancelOrder(o.id))
+      await new Promise((r) => setTimeout(r, 400))
+    })
+    expect(await cancel).toHaveProperty('error')
+    expect(await status(o.id)).toBe('accepted')
+    expect(await db`select 1 from refunds where order_id = ${o.id}`).toHaveLength(0)
+  })
+  test('trente visiteurs simultanés ne bloquent pas le panier', async () => {
+    const v = await variant(db`true`); g.__jar = new Map()
+    const out = await Promise.all(Array.from({ length: 30 }, () => addToCart({ variantId: v.id, qty: 1 })))
+    expect(out).toHaveLength(30)
+    await expect(system(() => system(async () => 1))).rejects.toThrow(/imbriquée/)
+  })
   test('une adresse hors zone n’est jamais livrée', async () => {
     const w = await person(), v = await variant(db`true`), id = await address(w)
     const [other] = await db`select id from cities where slug <> 'abidjan' limit 1`
@@ -277,6 +317,13 @@ describe('partenaire, livreur, administration', () => {
     const w = await person(); g.__jar = new Map()
     let last
     for (let i = 0; i < 9; i++) last = await login(null, form({ id: w.phone, password: 'faux' }))
+    expect(last?.error).toMatch(/Trop de tentatives/)
+  })
+  test('changer l’écriture du numéro ou passer par l’email ne rend pas d’essais', async () => {
+    const w = await person(); g.__jar = new Map(); await db`update users set email = 'limite@test.local' where id = ${w.id}`
+    const d = w.phone, forms = [d, `+225${d}`, `00225${d}`, d.replace(/(..)/g, '$1 '), d.replace(/(..)/g, '$1.'), `+225 ${d}`, `(${d})`, 'limite@test.local', 'LIMITE@test.local']
+    let last
+    for (const id of forms) last = await login(null, form({ id, password: 'faux' }))
     expect(last?.error).toMatch(/Trop de tentatives/)
   })
 })

@@ -20,14 +20,15 @@ export const EMPTY: Cart = { count: 0, subtotal: 0, discount: 0, groups: [], pla
 
 const COOKIE = 'mh_panier'
 
+/** À qui est le panier. À lire avant d'ouvrir une transaction : la session demande sa propre connexion. */
+export const cartOwner = async () => (await getUser())?.id ?? null
 /** Identifiant du panier courant. Le panier visiteur est fusionné dans celui du compte à la connexion. */
-export async function cartId(tx: Tx, create: boolean): Promise<string | null> {
-  const user = await getUser()
+export async function cartId(tx: Tx, userId: string | null, create: boolean): Promise<string | null> {
   const jar = await cookies()
-  if (user) {
-    const [c] = await tx`select id from carts where user_id = ${user.id}`
+  if (userId) {
+    const [c] = await tx`select id from carts where user_id = ${userId}`
     if (c || !create) return c?.id ?? null
-    const [n] = await tx`insert into carts(user_id) values (${user.id}) on conflict (user_id) do update set updated_at = now() returning id`
+    const [n] = await tx`insert into carts(user_id) values (${userId}) on conflict (user_id) do update set updated_at = now() returning id`
     return n.id
   }
   const t = jar.get(COOKIE)?.value
@@ -115,7 +116,7 @@ export async function readCart(tx: Tx, id: string | null, dest: Dest): Promise<C
     subtotal: list.reduce((n, g) => n + g.subtotal, 0), discount: list.reduce((n, g) => n + g.discount, 0) }
 }
 export async function currentCart(): Promise<Cart> {
-  const place = await getPlace()
-  const cart = await system(async (tx) => readCart(tx, await cartId(tx, false), place && { cityId: place.city.id, communeId: place.commune?.id ?? null }))
+  const place = await getPlace(), owner = await cartOwner()
+  const cart = await system(async (tx) => readCart(tx, await cartId(tx, owner, false), place && { cityId: place.city.id, communeId: place.commune?.id ?? null }))
   return { ...cart, place: place ? [place.commune?.name, place.city.name].filter(Boolean).join(', ') : null }
 }

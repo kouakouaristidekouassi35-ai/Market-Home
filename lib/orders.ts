@@ -1,7 +1,7 @@
 import 'server-only'
 import { randomInt } from 'node:crypto'
 import { z } from 'zod'
-import { cartId, readCart } from './cart'
+import { cartId, cartOwner, readCart } from './cart'
 import { audit, notify, sql, system } from './db'
 import { METHODS, STATUS, phoneCI, type Method, type OrderStatus } from './format'
 import { isLive, openPayment, refundPayment } from './payments'
@@ -31,12 +31,13 @@ export async function placeOrder(userId: string, raw: unknown): Promise<{ url: s
   if (!parsed.success) return { error: 'Vérifiez votre commande.' }
   const input = parsed.data
   await expireOrders()
+  const owner = await cartOwner()
   let id: string
   try {
     id = await system(async (tx) => {
       const [dup] = await tx`select id from checkouts where user_id = ${userId} and idempotency_key = ${input.key}`
       if (dup) return dup.id as string
-      const cid = await cartId(tx, false)
+      const cid = await cartId(tx, owner, false)
       if (cid) await tx`select 1 from carts where id = ${cid} for update`
       const [addr] = input.addressId ? await tx`select a.*, c.name as city, co.name as commune from addresses a join cities c on c.id = a.city_id left join communes co on co.id = a.commune_id
         where a.id = ${input.addressId} and a.user_id = ${userId}` : []
@@ -95,13 +96,15 @@ const SAY: Partial<Record<OrderStatus, string>> = {
   accepted: 'a été acceptée par le vendeur.', preparing: 'est en préparation.', ready: 'est prête.', delivering: 'est en route vers vous.', delivered: 'a bien été remise. Merci !', cancelled: 'a été annulée.',
 }
 
-/** Change l'état d'une commande. L'appelant a déjà vérifié le droit d'agir sur cette commande. */
-export async function moveOrder(orderId: string, to: OrderStatus, actor: string | null, note?: string): Promise<{ error?: string }> {
+/** Change l'état d'une commande. L'appelant a déjà vérifié le droit d'agir sur cette commande.
+ *  `from` : états acceptés par l'appelant, revérifiés une fois la commande verrouillée. */
+export async function moveOrder(orderId: string, to: OrderStatus, actor: string | null, note?: string, from?: { only: OrderStatus[]; otherwise: string }): Promise<{ error?: string }> {
   let refund: { p: PaymentRow; amount: number } | null = null
   try {
     await system(async (tx) => {
       const [o] = await tx`select * from orders where id = ${orderId} for update`
       if (!o) throw new Refuse('Commande introuvable.')
+      if (from && !from.only.includes(o.status as OrderStatus)) throw new Refuse(from.otherwise)
       if (!NEXT[o.status as OrderStatus].includes(to)) throw new Refuse(`Une commande « ${STATUS[o.status as OrderStatus]} » ne peut pas passer à « ${STATUS[to]} ».`)
       await tx`update orders set status = ${to}, expires_at = null where id = ${orderId}`
       await tx`insert into order_events(order_id, from_status, to_status, actor_id, note) values (${orderId}, ${o.status}, ${to}, ${actor}, ${note || null})`
@@ -132,6 +135,6 @@ export async function moveOrder(orderId: string, to: OrderStatus, actor: string 
 /** Libère les stocks des commandes jamais payées. */
 export async function expireOrders() {
   const late = await system((tx) => tx`select id from orders where status = 'pending' and expires_at < now() order by id limit 50`)
-  for (const o of late) await moveOrder(o.id, 'cancelled', null, 'Délai de paiement dépassé')
+  for (const o of late) await moveOrder(o.id, 'cancelled', null, 'Délai de paiement dépassé', { only: ['pending'], otherwise: 'Commande déjà traitée.' })
   return late.length
 }

@@ -68,7 +68,7 @@ export async function partnerMove(id: string, to: OrderStatus, extra?: string): 
   if (to === 'delivering' || (to === 'delivered' && o.mode !== 'pickup')) return { error: 'C’est au livreur de confirmer cette étape.' }
   if (to === 'cancelled') { if (!extra?.trim()) return { error: 'Indiquez le motif : le client le verra.' }; if (o.status === 'delivering') return { error: 'La commande est déjà en route.' } }
   if (to === 'delivered') { const bad = await badCode(id, extra ?? ''); if (bad) return { error: bad } }
-  return moveOrder(id, to, u.id, to === 'cancelled' ? extra!.trim().slice(0, 200) : undefined)
+  return moveOrder(id, to, u.id, to === 'cancelled' ? extra!.trim().slice(0, 200) : undefined, { only: [o.status], otherwise: 'La commande vient de changer d’état. Rechargez la page.' })
 }
 export async function agentMove(id: string, to: OrderStatus, code?: string): R {
   const u = await requireAgent()
@@ -76,7 +76,7 @@ export async function agentMove(id: string, to: OrderStatus, code?: string): R {
   const [o] = await forUser(u.id, (tx) => tx`select o.status from orders o join deliveries d on d.order_id = o.id where o.id = ${id} and d.agent_id = ${u.agentId}`)
   if (!o) return { error: 'Cette commande ne vous est pas affectée.' }
   if (to === 'delivered') { if (o.status !== 'delivering') return { error: 'Prenez d’abord la commande en charge.' }; const bad = await badCode(id, code ?? ''); if (bad) return { error: bad } }
-  return moveOrder(id, to, u.id)
+  return moveOrder(id, to, u.id, undefined, { only: [o.status], otherwise: 'La commande vient de changer d’état. Rechargez la page.' })
 }
 export async function adminMove(id: string, to: OrderStatus, note?: string): R {
   const u = await requireStaff('orders')

@@ -1,6 +1,6 @@
 import type { Method } from '../format'
 
-export type PaymentRow = { id: string; reference: string; amount: number; method: Method; provider: string; provider_ref: string | null; status: string; refunded: number; user_id: string; checkout_id: string }
+export type PaymentRow = { id: string; reference: string; amount: number; method: Method; provider: string; provider_ref: string | null; status: string; refunded: number; order_ids: string[]; user_id: string; checkout_id: string }
 export type ProviderEvent = {
   eventId: string; type: string; reference: string; status: 'succeeded' | 'failed' | 'processing'
   amount: number; currency: string; providerRef?: string; error?: string; payload: unknown
