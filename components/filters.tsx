@@ -31,16 +31,16 @@ export function Filters({ cats, total, noun, sorts, toggles, children }: {
       <div ref={bar} className="defile !gap-2 py-1">
         <Link href={link({ cat: null })} replace scroll={false} aria-current={!cat} className="puce">Tout</Link>
         {cats.map((c) => (
-          <Link key={c.id} href={link({ cat: c.slug })} replace scroll={false} aria-current={cat === c.slug} className="puce !pl-1.5">
-            <span className="relative h-8 w-8 overflow-hidden rounded-full"><Photo id={c.image_id} alt="" sizes="32px" /></span>{c.name}
+          <Link key={c.id} href={link({ cat: c.slug })} replace scroll={false} aria-current={cat === c.slug} className={`puce ${c.image_id ? '!pl-1.5' : ''}`}>
+            {c.image_id && <span className="relative h-8 w-8 overflow-hidden rounded-full"><Photo id={c.image_id} alt="" sizes="32px" /></span>}{c.name}
           </Link>
         ))}
       </div>
       <div className="mt-5 flex flex-wrap items-center gap-2">
         <p className="mr-auto font-semibold" aria-live="polite">{total} {total > 1 ? noun[1] : noun[0]}</p>
         <button className="puce" onClick={() => setOpen(true)}><SlidersHorizontal size={16} /> Filtrer{active.length > 0 && <span className="grid h-5 w-5 place-items-center rounded-full bg-orange text-xs text-vert-nuit">{active.length}</span>}</button>
-        <label className="puce !pr-2"><span className="sr-only">Trier par</span>
-          <select className="bg-transparent pr-1 font-semibold outline-none" value={params.get('tri') ?? ''} onChange={(e) => go({ tri: e.target.value || null })}>{sorts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+        <label className="puce min-w-0 !pr-2"><span className="sr-only">Trier par</span>
+          <select className="w-24 min-w-0 bg-transparent sm:w-auto pr-1 font-semibold outline-none" value={params.get('tri') ?? ''} onChange={(e) => go({ tri: e.target.value || null })}>{sorts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
       </div>
       {active.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-2">

@@ -33,7 +33,7 @@ export function Header({ cities, place, user }: { cities: City[]; place: Place; 
           <nav aria-label="Principale" className="mr-auto hidden items-center lg:flex">
             {NAV.map(([href, label]) => (
               <Link key={href} href={href} aria-current={isOn(path, href) ? 'page' : undefined} className="group relative px-3 py-3 text-[0.92rem] font-semibold">
-                {label}<span aria-hidden className={`absolute bottom-1.5 left-1/2 h-2 w-4 -translate-x-1/2 rounded-t-full border-2 border-b-0 border-orange transition duration-300 ease-ressort ${isOn(path, href) ? '' : 'translate-y-1 scale-50 opacity-0 group-hover:translate-y-0 group-hover:scale-100 group-hover:opacity-100'}`} />
+                {label}<span aria-hidden className={`absolute bottom-0 left-1/2 h-2 w-4 -translate-x-1/2 rounded-t-full border-2 border-b-0 border-orange transition duration-300 ease-ressort ${isOn(path, href) ? '' : 'translate-y-1 scale-50 opacity-0 group-hover:translate-y-0 group-hover:scale-100 group-hover:opacity-100'}`} />
               </Link>
             ))}
           </nav>

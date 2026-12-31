@@ -24,7 +24,7 @@ export function Table({ head, children, empty }: { head: string[]; children: Rea
   )
 }
 export function Search({ q, children, placeholder = 'Rechercher' }: { q?: string; children?: React.ReactNode; placeholder?: string }) {
-  return <form className="mb-4 flex flex-wrap gap-2"><input className="champ !w-auto min-w-0 flex-1" type="search" name="q" defaultValue={q} placeholder={placeholder} aria-label={placeholder} />{children}<button className="btn">Filtrer</button></form>
+  return <form className="mb-4 flex flex-wrap gap-2"><input className="champ min-w-0 !shrink sm:!w-auto sm:flex-1" type="search" name="q" defaultValue={q} placeholder={placeholder} aria-label={placeholder} />{children}<button className="btn">Filtrer</button></form>
 }
 export function Pager({ page, pages, params }: { page: number; pages: number; params: Record<string, string | undefined> }) {
   if (pages < 2) return null

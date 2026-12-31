@@ -91,7 +91,7 @@ export default async function Home() {
       )}
 
       {promoP.items.length + promoM.items.length > 0 && (
-        <section className="bg-orange py-16 lg:py-20">
+        <section className="bg-orange py-16 lg:py-20 [&_.text-gris]:text-vert-nuit">
           <div className="page">
             <Tete titre="Les prix qui baissent" href="/promotions" lien="Toutes les promotions" />
             <ul className="defile pb-3">

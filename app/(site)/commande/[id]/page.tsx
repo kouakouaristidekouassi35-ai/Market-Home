@@ -34,7 +34,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         {orders.map((o, i) => (
           <article key={o.id} className="surface p-5 sm:p-7">
             <div className="mb-5 flex items-start justify-between gap-3"><div>{orders.length > 1 && <p className="text-sm font-bold text-braise">Commande {i + 1} sur {orders.length}</p>}<h2 className="text-xl text-vert">{o.vendor}</h2><p className="prix text-sm font-normal text-gris">{o.number}</p></div><Badge s={o.status} /></div>
-            {!['pending', 'cancelled', 'delivered'].includes(o.status) && <div className="mb-6 flex items-center justify-between gap-4 rounded-2xl bg-creme p-4"><p className="text-sm">Code de remise<span className="block text-gris">À donner seulement une fois la commande en main.</span></p><span className="prix text-3xl tracking-[0.12em] text-vert">{o.handover_code}</span></div>}
+            {!['pending', 'cancelled', 'delivered'].includes(o.status) && <div className="mb-6 flex items-center justify-between gap-4 rounded-2xl bg-creme p-4"><p className="text-sm">Code de remise<span className="block text-gris">À donner seulement une fois la commande en main.</span></p><span data-code className="prix text-3xl tracking-[0.12em] text-vert">{o.handover_code}</span></div>}
             <Steps o={o} />
             <div className="my-5 space-y-1 border-y border-sable py-4 text-sm"><p><b>{o.mode === 'delivery' ? 'Livraison' : 'Retrait'}</b> · {minutes(o.eta_min, o.eta_max)} après confirmation</p><p className="text-gris">{o.mode === 'delivery' && o.address ? addressLine(o.address) : o.pickup}</p>{o.note && <p className="text-gris">« {o.note} »</p>}</div>
             <Items o={o} />

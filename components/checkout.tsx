@@ -36,7 +36,7 @@ export function Checkout({ initial, addresses, cities, me, methods, sandbox }: {
   const pay = () => start(async () => {
     setError('')
     const r = await checkout({ key, addressId: addr, modes: Object.fromEntries(lines.map((l) => [l.g.key, l.mode])), method, note, expected: total })
-    if ('url' in r) { if (r.url.startsWith('/')) router.push(r.url); else location.assign(r.url); return }
+    if ('url' in r) { if (r.url.startsWith('/')) { router.push(r.url); router.refresh() } else location.assign(r.url); return }
     setError(r.error)
     if ('refresh' in r && r.refresh) { setKey(crypto.randomUUID()); setCart(await quoteFor(addr)) }
   })
