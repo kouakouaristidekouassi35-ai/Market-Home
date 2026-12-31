@@ -32,7 +32,7 @@ export const getSettings = cache(async () =>
 export const getCities = cache(async () => (await sql`
   select c.id, c.name, c.slug,
     coalesce((select json_agg(json_build_object('id', co.id, 'name', co.name) order by co.sort, co.name) from communes co where co.city_id = c.id and co.is_active), '[]') as communes,
-    exists (select 1 from partners p where p.status = 'approved' and serves_city(p.id, c.id) and (not p.is_demo or setting('demo_visible') = 'oui')
+    exists (select 1 from partners p where sells(p) and serves_city(p.id, c.id) and (not p.is_demo or setting('demo_visible') = 'oui')
       and (exists (select 1 from products x where x.partner_id = p.id and x.is_active) or exists (select 1 from meals x where x.partner_id = p.id and x.is_active))) as served
   from cities c where c.is_active order by c.sort, c.name`) as unknown as City[])
 
@@ -143,7 +143,7 @@ async function listReviews(col: 'product_id' | 'meal_id' | 'restaurant_id', id: 
   return (await sql`select rating, body, created_at, review_author(user_id) as author from reviews where ${sql(col)} = ${id} and status = 'published' order by created_at desc limit 20`) as unknown as Review[]
 }
 export const getPartners = cache(async () => (await sql`select id, slug, name, type, logo_id, is_house, is_demo, description from partners
-  where status = 'approved' and (not is_demo or setting('demo_visible') = 'oui') order by is_house desc, name limit 24`) as unknown as
+  where sells(partners) and (not is_demo or setting('demo_visible') = 'oui') order by is_house desc, name limit 24`) as unknown as
   { id: string; slug: string; name: string; type: string; logo_id: string | null; is_house: boolean; is_demo: boolean; description: string | null }[])
 export const getBanners = cache(async (placement: string) => (await sql`select * from banners where placement = ${placement} and is_active
   and (starts_at is null or starts_at <= now()) and (ends_at is null or ends_at > now()) order by sort limit 4`) as unknown as
@@ -156,7 +156,7 @@ export async function listShops(slug?: string) {
       (select count(*)::int from v_products x where x.partner_id = p.id) as products,
       coalesce((select array_agg(image_id) from (select image_id from v_products x where x.partner_id = p.id and image_id is not null order by x.is_featured desc, x.id limit 4) z), '{}') as photos
     from partners p left join cities c on c.id = p.city_id
-    where p.status = 'approved' and exists (select 1 from v_products x where x.partner_id = p.id)
+    where sells(p) and exists (select 1 from v_products x where x.partner_id = p.id)
       ${slug ? sql`and p.slug = ${slug}` : place ? sql`and serves_city(p.id, ${place.city.id})` : sql``} order by p.is_house desc, p.name limit 60`) as unknown as Shop[]
 }
 export type Service = { id: string; slug: string; name: string; family: keyof typeof FAMILIES; shape: Shape; tagline: string; description: string | null; deliverables: string | null; price_from: number | null; delay: string | null; is_demo: boolean; is_featured: boolean }

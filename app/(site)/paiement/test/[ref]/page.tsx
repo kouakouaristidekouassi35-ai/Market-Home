@@ -13,9 +13,10 @@ export default async function Page({ params }: { params: Promise<{ ref: string }
   const { ref } = await params
   const u = await requireUser(`/paiement/test/${ref}`)
   if (!providers.sandbox.configured()) notFound()
-  const [p] = await forUser(u.id, (tx) => tx`select * from payments where reference = ${ref} and provider = 'sandbox' and user_id = ${u.id}`)
+  const [p] = await forUser(u.id, (tx) => tx`select reference, amount, method, status, '/commande/' || checkout_id as back from payments where reference = ${ref} and provider = 'sandbox' and user_id = ${u.id}
+    union all select reference, amount, method, status, '/partenaire/abonnement' from subscriptions where reference = ${ref} and provider = 'sandbox' and user_id = ${u.id}`)
   if (!p) notFound()
-  if (!['pending', 'processing'].includes(p.status)) redirect(`/commande/${p.checkout_id}`)
+  if (!['pending', 'processing'].includes(p.status)) redirect(p.back)
   return (
     <AuthFrame titre="Paiement de test." texte="Cette page remplace celle de l’opérateur tant qu’aucun compte marchand n’est relié. Aucun argent ne circule.">
       <p className="mb-5 flex gap-3 rounded-2xl bg-orange/25 p-4 text-sm"><FlaskConical size={20} className="shrink-0" />Bac à sable Market Home : le résultat choisi suit le même circuit sécurisé qu’un vrai paiement.</p>

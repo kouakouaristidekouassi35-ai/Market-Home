@@ -4,11 +4,12 @@ import { redirect } from 'next/navigation'
 import { z } from 'zod'
 import { allow, can, requireAgent, requirePartner, requireStaff, requireUser, sha, token } from '@/lib/auth'
 import { audit, forUser, notify, staff, system } from '@/lib/db'
-import { PARTNER_TYPES, isRestaurantType, phoneCI, slugify, type OrderStatus } from '@/lib/format'
+import { METHODS, PARTNER_TYPES, isRestaurantType, phoneCI, slugify, type Method, type OrderStatus } from '@/lib/format'
 import { removeRow, saveRow, type Space } from '@/lib/manage'
 import { UploadError, saveDocument, saveImage } from '@/lib/media'
 import { moveOrder } from '@/lib/orders'
 import { settleRefund } from '@/lib/payments'
+import { openSubscription } from '@/lib/payments/subscriptions'
 import type { State } from './actions'
 
 const uuid = (v: unknown) => z.uuid().safeParse(v).data ?? null
@@ -52,6 +53,14 @@ export async function applyPartner(_: State, f: FormData): Promise<State> {
     })
   } catch (e) { if (e instanceof UploadError) return { error: e.message, values: text }; throw e }
   redirect('/partenaire?bienvenue=1')
+}
+
+// Abonnement --------------------------------------------------------------
+export async function paySubscription(method: Method) {
+  const u = await requirePartner()
+  if (!Object.hasOwn(METHODS, method)) return { error: 'Demande invalide.' }
+  if (!(await allow(`pay:${u.id}`, 20, 3600))) return { error: 'Trop de tentatives. Réessayez dans une heure.' }
+  return openSubscription(u.partnerId, u.id, method)
 }
 
 // Commandes ---------------------------------------------------------------
@@ -104,10 +113,10 @@ export async function setPartnerStatus(id: string, status: 'approved' | 'rejecte
   if (!uuid(id) || !['approved', 'rejected', 'suspended'].includes(status)) return { error: 'Demande invalide.' }
   if (status !== 'approved' && !note?.trim()) return { error: 'Indiquez le motif : le partenaire le verra.' }
   return staff(u.id, async (tx) => {
-    const [p] = await tx`update partners set status = ${status}, status_note = ${note?.trim() || null}, approved_at = case when ${status} = 'approved' then coalesce(approved_at, now()) else approved_at end where id = ${id} and not is_house returning name`
+    const [p] = await tx`update partners set status = ${status}, status_note = ${note?.trim() || null}, approved_at = case when ${status} = 'approved' then coalesce(approved_at, now()) else approved_at end where id = ${id} and not is_house returning is_demo or coalesce(paid_until > now(), false) as active`
     if (!p) return { error: 'Partenaire introuvable.' }
     const title = { approved: 'Votre commerce est validé', rejected: 'Candidature refusée', suspended: 'Commerce suspendu' }[status]
-    for (const m of await tx`select user_id from partner_members where partner_id = ${id}`) await notify(tx, m.user_id, title, note?.trim() || 'Vos articles peuvent maintenant être mis en vente.', '/partenaire')
+    for (const m of await tx`select user_id from partner_members where partner_id = ${id}`) await notify(tx, m.user_id, title, note?.trim() || (p.active ? 'Vos articles sont de nouveau en vente.' : 'Dernière étape : payez votre abonnement mensuel pour commencer à vendre.'), status === 'approved' && !p.active ? '/partenaire/abonnement' : '/partenaire')
     await audit(tx, u.id, `partenaire.${status}`, 'partners', id, { note })
     return {}
   })
@@ -206,6 +215,9 @@ export async function purgeDemo(): R {
       await tx`delete from payments where checkout_id in ${tx(ids)}`
       await tx`delete from checkouts where id in ${tx(ids)}`
     }
+    // Un abonnement réglé en mode test ne donne pas le droit de vendre pour de vrai
+    await tx`delete from subscriptions where is_sandbox`
+    await tx`update partners p set paid_until = (select max(period_end) from subscriptions s where s.partner_id = p.id and s.status = 'succeeded') where paid_until is not null`
     await tx`delete from payouts where partner_id in (select id from partners where is_demo)`
     for (const t of ['promotions', 'meals', 'products', 'partners', 'delivery_zones', 'services'] as const) await tx`delete from ${tx(t)} where is_demo`
     await tx`delete from media where credit is not null and not exists (select 1 from product_images p where p.media_id = media.id) and not exists (select 1 from meals m where m.image_id = media.id) and not exists (select 1 from restaurants r where r.cover_id = media.id) and not exists (select 1 from categories c where c.image_id = media.id) and not exists (select 1 from banners b where b.image_id = media.id)`

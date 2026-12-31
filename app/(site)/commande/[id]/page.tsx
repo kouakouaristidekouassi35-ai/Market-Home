@@ -5,18 +5,21 @@ import { z } from 'zod'
 import { AutoRefresh, Cancel, PayAgain } from '@/components/order-actions'
 import { addressLine, Badge, Items, Steps } from '@/components/order'
 import { Titre } from '@/components/ui/bits'
-import { requireUser } from '@/lib/auth'
+import { allow, requireUser } from '@/lib/auth'
 import { forUser } from '@/lib/db'
 import { METHODS, PAY_STATUS, date, fcfa, minutes, type Method } from '@/lib/format'
 import { readOrders } from '@/lib/order-view'
 import { expireOrders } from '@/lib/orders'
-import { availableMethods } from '@/lib/payments'
+import { availableMethods, recheck } from '@/lib/payments'
+import type { PaymentRow } from '@/lib/payments/types'
 
 export const metadata: Metadata = { title: 'Suivi de commande', robots: { index: false } }
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
   const { id } = await params
   const u = await requireUser(`/commande/${id}`)
   if (!z.uuid().safeParse(id).success) notFound()
+  const [wait] = await forUser(u.id, (tx) => tx<PaymentRow[]>`select * from payments where checkout_id = ${id} and user_id = ${u.id} and status in ('pending','processing') and provider <> 'sandbox' limit 1`)
+  if (wait && (await allow(`relire:${wait.id}`, 1, 10))) await recheck(wait)
   await expireOrders()
   const [orders, pays] = await forUser(u.id, async (tx) => [await readOrders(tx, tx`o.checkout_id = ${id} and o.user_id = ${u.id}`), await tx`select * from payments where checkout_id = ${id} and user_id = ${u.id} order by created_at desc`] as const)
   if (!orders.length) notFound()

@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { addToCart, cancelOrder, checkout, getCart, login, saveAddress, sendReview, signup, simulatePayment } from '@/app/actions'
 import { POST as webhook } from '@/app/api/paiements/[provider]/route'
 import { GET as cron } from '@/app/api/cron/expiration/route'
-import { adminMove, agentMove, applyPartner, assignAgent, createPayout, makeAgent, moderate, partnerMove, saveResource, setPartnerStatus } from '@/app/pro-actions'
+import { adminMove, agentMove, applyPartner, assignAgent, createPayout, makeAgent, moderate, partnerMove, paySubscription, saveResource, setPartnerStatus } from '@/app/pro-actions'
 import { forUser, sql, system } from '@/lib/db'
 import { expireOrders, moveOrder } from '@/lib/orders'
 import { openPayment, providerFor } from '@/lib/payments'
@@ -270,6 +270,17 @@ describe('partenaire, livreur, administration', () => {
     expect(await forUser(seller.id, (tx) => tx`select id from orders where partner_id <> ${partnerId} and user_id <> ${seller.id}`)).toHaveLength(0)
     await expect(forUser(seller.id, (tx) => tx`update partners set status = 'approved' where id = ${partnerId}`)).rejects.toThrow()
   })
+  const subscribe = async (w: Who) => {
+    const r = await as(w, () => paySubscription('wave')) as { url: string; error?: string }
+    expect(r.error).toBeUndefined()
+    return (await db`select * from subscriptions where reference = ${r.url.split('/').pop()!}`)[0]
+  }
+  test('l’abonnement ne se paie qu’après validation, et le vendeur ne peut pas se l’offrir', async () => {
+    expect(await as(seller, () => paySubscription('wave'))).toHaveProperty('error')
+    await expect(forUser(seller.id, (tx) => tx`update partners set paid_until = now() + interval '1 year' where id = ${partnerId}`)).rejects.toThrow()
+    await expect(forUser(seller.id, (tx) => tx`insert into subscriptions(reference, partner_id, user_id, method, provider, amount, is_sandbox) values ('MHAX', ${partnerId}, ${seller.id}, 'wave', 'sandbox', 5000, true)`)).rejects.toThrow()
+    await expect(as(await person(), () => paySubscription('wave'))).rejects.toThrow(/redirect|404/)
+  })
   test('parcours complet : produit, validation, vente, livraison par code, avis, reversement', async () => {
     const [cat] = await db`select id from categories where universe = 'supermarket' and slug is not null order by id limit 1`
     const where = await goes(as(seller, () => saveResource('partenaire', 'produits', null, null, null, form({ name: 'Miel de Korhogo', category_id: String(cat.id), description: 'Miel de savane.', is_active: 'on' }))))
@@ -281,6 +292,14 @@ describe('partenaire, livreur, administration', () => {
     expect(v).toEqual({ ok: expect.any(String) })
     expect(await db`select 1 from v_products where id = ${pid}`).toHaveLength(0) // invisible avant validation
     expect(await as(staff, () => setPartnerStatus(partnerId, 'approved'))).toEqual({})
+    expect(await db`select 1 from v_products where id = ${pid}`).toHaveLength(0) // validé, mais sans abonnement
+    const s = await subscribe(seller)
+    expect(s.amount).toBe(5000)
+    expect(await pay({ reference: s.reference, amount: 4000 })).toBe('amount_mismatch')
+    expect(await db`select 1 from v_products where id = ${pid}`).toHaveLength(0)
+    expect(await forUser(rival.id, (tx) => tx`select 1 from subscriptions`)).toHaveLength(0)
+    expect(await pay(s)).toBe('succeeded')
+    expect(await pay(s)).toBe('already_succeeded')
     expect(await db`select 1 from v_products where id = ${pid}`).toHaveLength(1)
     await db`insert into partner_zones(partner_id, zone_id) select ${partnerId}, id from delivery_zones on conflict do nothing`
     const client = await person(), [{ id: vid }] = await db`select id from product_variants where product_id = ${pid}`
@@ -299,7 +318,7 @@ describe('partenaire, livreur, administration', () => {
     expect(await as(driver, () => agentMove(o.id, 'delivered', code === '1234' ? '4321' : '1234'))).toHaveProperty('error')
     expect(await as(driver, () => agentMove(o.id, 'delivered', code))).toEqual({})
     const [c] = await db`select base, amount from commissions where order_id = ${o.id}`
-    expect(c.base).toBe(7000)
+    expect(c).toEqual({ base: 7000, amount: 70 }) // 1 %
     const [i] = await db`select id from order_items where order_id = ${o.id}`
     expect(await as(client, () => sendReview(null, form({ item: i.id, rating: '5', body: 'Très bon miel' })))).toHaveProperty('ok')
     expect(await as(client, () => sendReview(null, form({ item: i.id, rating: '1' })))).toHaveProperty('error')
@@ -309,6 +328,25 @@ describe('partenaire, livreur, administration', () => {
     expect(await as(staff, () => createPayout(partnerId))).toEqual({})
     expect((await db`select net from payouts where partner_id = ${partnerId}`)[0].net).toBe(7000 - c.amount)
     expect(await as(staff, () => createPayout(partnerId))).toHaveProperty('error') // jamais deux fois
+  })
+  test('un renouvellement prolonge la période, une fin de période retire de la vente', async () => {
+    const [a] = await db`select paid_until from partners where id = ${partnerId}`
+    expect(await pay(await subscribe(seller))).toBe('succeeded')
+    const [b] = await db`select paid_until from partners where id = ${partnerId}`
+    expect(Math.abs(b.paid_until - a.paid_until) / 864e5).toBeGreaterThan(27)
+    const [last] = await db`select id from subscriptions where partner_id = ${partnerId} and status = 'succeeded' order by period_end desc limit 1`
+    const tick = async (when: string) => {
+      const [{ t }] = await db`select now() + ${when}::interval as t`
+      await db`update subscriptions set period_start = ${t}::timestamptz - interval '1 month', period_end = ${t} where id = ${last.id}`; await db`update partners set paid_until = ${t} where id = ${partnerId}`
+      for (let i = 0; i < 2; i++) await cron(new Request('http://t/', { headers: { authorization: 'Bearer cron-de-test' } }))
+      return db`select title from notifications where user_id = ${seller.id} and title in ('Votre abonnement se termine bientôt', 'Abonnement terminé') order by title desc`
+    }
+    expect(await tick('3 days')).toHaveLength(1) // un seul rappel, même si la tâche repasse
+    expect(await db`select 1 from v_products where partner_id = ${partnerId}`).not.toHaveLength(0)
+    expect(await tick('-1 minute')).toHaveLength(2)
+    expect(await db`select 1 from v_products where partner_id = ${partnerId}`).toHaveLength(0)
+    expect(await pay(await subscribe(seller))).toBe('succeeded') // repart d'aujourd'hui, pas de l'ancienne date
+    expect((await db`select paid_until > now() + interval '27 days' as ok from partners where id = ${partnerId}`)[0].ok).toBe(true)
   })
   test('la base refuse un saut de statut', async () => {
     const { p, orders: [o] } = await order(await person(), [(await variant(db`true`)).id])

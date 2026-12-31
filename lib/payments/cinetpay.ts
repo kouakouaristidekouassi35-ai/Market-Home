@@ -15,9 +15,9 @@ const FIELDS = ['cpm_site_id', 'cpm_trans_id', 'cpm_trans_date', 'cpm_amount', '
 export const cinetpay: PaymentProvider = {
   key: 'cinetpay', sandbox: false, methods: ['wave', 'orange_money', 'mtn_money', 'moov_money'],
   configured: () => process.env.PAYMENT_MODE === 'live' && !!process.env.CINETPAY_API_KEY && !!process.env.CINETPAY_SITE_ID && !!process.env.CINETPAY_SECRET_KEY,
-  async create(p, urls) {
+  async create(p, urls, { label }) {
     const r = await post('payment', { transaction_id: p.reference, amount: p.amount, currency: 'XOF', channels: 'MOBILE_MONEY', lang: 'fr',
-      description: 'Commande Market Home', notify_url: urls.webhook, return_url: urls.success })
+      description: label, notify_url: urls.webhook, return_url: urls.success })
     if (r.code !== '201' || !r.data?.payment_url) throw new Error(`CinetPay ${r.code} : ${r.description ?? r.message}`)
     return { redirectUrl: r.data.payment_url, providerRef: r.data.payment_token }
   },

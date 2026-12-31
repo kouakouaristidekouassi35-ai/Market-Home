@@ -281,10 +281,11 @@ export async function quoteFor(addressId: string | null): Promise<Cart> {
 export async function simulatePayment(reference: string, outcome: 'succeeded' | 'failed') {
   const u = await requireUser()
   if (!providers.sandbox.configured() || !['succeeded', 'failed'].includes(outcome)) return { error: 'Bac à sable désactivé.' }
-  const [p] = await forUser(u.id, (tx) => tx`select reference, amount, checkout_id from payments where reference = ${String(reference)} and provider = 'sandbox' and user_id = ${u.id}`)
+  const [p] = await forUser(u.id, (tx) => tx`select reference, amount, '/commande/' || checkout_id as back from payments where reference = ${String(reference)} and provider = 'sandbox' and user_id = ${u.id}
+    union all select reference, amount, '/partenaire/abonnement' from subscriptions where reference = ${String(reference)} and provider = 'sandbox' and user_id = ${u.id}`)
   if (!p) return { error: 'Paiement introuvable.' }
   const e = sandboxEvent({ reference: p.reference, amount: p.amount }, outcome)
   const res = await webhook(new Request('http://interne/api/paiements/sandbox', { method: 'POST', ...e }), { params: Promise.resolve({ provider: 'sandbox' }) })
   if (!res.ok) return { error: 'Le webhook de test a échoué.' }
-  redirect(`/commande/${p.checkout_id}${outcome === 'failed' ? '?paiement=echec' : ''}`)
+  redirect(`${p.back}${outcome === 'failed' ? '?paiement=echec' : ''}`)
 }

@@ -22,11 +22,14 @@ export function Act({ run, children, tone = 'btn-petit', ask, className = '' }: 
 }
 export const Cancel = ({ id }: { id: string }) => <Act run={() => cancelOrder(id)} tone="btn-petit btn-rouge" ask="Annuler cette commande ? Si elle est payée, le remboursement est lancé aussitôt.">Annuler cette commande</Act>
 export const RemoveAddress = ({ id }: { id: string }) => <Act run={() => deleteAddress(id)} tone="btn-petit btn-rouge" ask="Supprimer cette adresse ?">Supprimer</Act>
-export function PayAgain({ id, methods }: { id: string; methods: { key: Method; label: string; available: boolean }[] }) {
+export function PayAgain({ id, methods }: { id: string; methods: MethodList }) { return <PayWith methods={methods} pay={(m) => payAgain(id, m)} /> }
+export type MethodList = { key: Method; label: string; available: boolean; saspay?: boolean }[]
+export function PayWith({ methods, pay }: { methods: MethodList; pay: (m: Method) => Promise<{ url: string } | { error: string }> }) {
   const [busy, start] = useTransition(), [err, setErr] = useState('')
   const router = useRouter()
-  return <div><div className="flex flex-wrap gap-2.5">{methods.filter((m) => m.available).map((m) => <button key={m.key} className="btn btn-vif btn-petit" disabled={busy} onClick={() => start(async () => { const r = await payAgain(id, m.key); if ('url' in r) { if (r.url.startsWith('/')) router.push(r.url); else location.assign(r.url) } else setErr(r.error) })}>{m.label}</button>)}</div>{err && <p role="alert" className="mt-3 font-semibold">{err}</p>}</div>
+  return <div><div className="flex flex-wrap gap-2.5">{methods.filter((m) => m.available).map((m) => <button key={m.key} className="btn btn-vif btn-petit" disabled={busy} onClick={() => start(async () => { const r = await pay(m.key); if ('url' in r) { if (r.url.startsWith('/')) router.push(r.url); else location.assign(r.url) } else setErr(r.error) })}>{m.label}</button>)}</div>{err && <p role="alert" className="mt-3 font-semibold">{err}</p>}<FeeNote methods={methods} /></div>
 }
+export const FeeNote = ({ methods }: { methods: MethodList }) => (methods.some((m) => m.saspay) ? <p className="mt-3 text-sm">Le paiement se termine sur la page sécurisée de SasPay, qui peut ajouter ses frais. Le total exact y est affiché avant de valider.</p> : null)
 export function Simulate({ reference }: { reference: string }) {
   return <div className="grid gap-3"><Act tone="" run={() => simulatePayment(reference, 'succeeded')}>Simuler un paiement réussi</Act><Act tone="btn-trait" run={() => simulatePayment(reference, 'failed')}>Simuler un échec</Act></div>
 }

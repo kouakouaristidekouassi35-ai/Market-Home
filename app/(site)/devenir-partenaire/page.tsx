@@ -7,16 +7,19 @@ import { Field, Form } from '@/components/form'
 import { SelectField, TextField } from '@/components/form-more'
 import { Titre } from '@/components/ui/bits'
 import { getUser } from '@/lib/auth'
-import { getCities } from '@/lib/catalog'
-import { PARTNER_TYPES } from '@/lib/format'
+import { getCities, getSettings } from '@/lib/catalog'
+import { PARTNER_TYPES, fcfa } from '@/lib/format'
+import { readPrice } from '@/lib/payments/subscriptions'
 
 export const metadata: Metadata = { title: 'Devenir partenaire', description: 'Supermarchés, épiceries, maquis, restaurants et pâtisseries : vendez en ligne en Côte d’Ivoire avec Market Home.', alternates: { canonical: '/devenir-partenaire' } }
 export default async function Page() {
-  const [u, cities] = await Promise.all([getUser(), getCities()])
+  const [u, cities, settings] = await Promise.all([getUser(), getCities(), getSettings()])
   return (
     <>
       <section data-ton="nuit" className="relative isolate overflow-hidden bg-[radial-gradient(70%_80%_at_75%_50%,#1c8259,#0a3d2a_55%,#051c13)] text-creme"><Image src="/scene/ensemble.webp" alt="" width={1000} height={692} preload sizes="(min-width: 1024px) 50vw, 90vw" className="flotte absolute bottom-6 right-[1%] -z-10 hidden h-auto w-[50%] md:block" /><div className="page pb-16 pt-32 sm:pb-24 sm:pt-44"><Titre className="max-w-[11ch] text-[clamp(2.6rem,8.5vw,6.2rem)]">Votre commerce, ouvert partout.</Titre><p className="entrer mt-5 max-w-lg text-lg text-creme/85" style={{ '--d': '450ms' } as React.CSSProperties}>Vendez vos produits ou vos plats en ligne. Vous gardez la main sur vos prix, vos stocks et vos horaires.</p><a href="#candidature" className="btn btn-vif mt-8">Déposer ma candidature <ArrowRight size={18} /></a></div></section>
       <section className="page grid gap-10 py-16 md:grid-cols-3">{[['Votre catalogue', 'Produits, formats, promotions, menus et options : tout se gère depuis un téléphone.'], ['Vos commandes', 'Acceptez, préparez, remettez. Le stock se met à jour tout seul à chaque vente.'], ['Vos revenus', 'Ventes, commissions et reversements sont détaillés commande par commande.']].map(([t, d]) => <div key={t} className="lever carte-market relief p-6 sm:p-8"><h2 className="text-2xl text-vert">{t}</h2><p className="mt-2 text-gris">{d}</p></div>)}</section>
+      <section id="tarif" className="page pb-16 sm:pb-20"><h2 className="text-[clamp(1.9rem,4vw,3rem)] text-vert">Un tarif simple</h2>
+        <dl className="mt-6 grid gap-4 md:grid-cols-3">{[['Gratuit', 'Inscription et compte', 'Déposez votre dossier et préparez votre catalogue sans rien payer.'], [fcfa(readPrice(settings.abonnement_vendeur)), 'Par mois, pour vendre', 'À régler une fois votre dossier validé. Aucun prélèvement automatique.'], ['1 %', 'Sur chaque vente', 'Calculé sur le prix des articles livrés, hors frais de livraison.']].map(([v, t, d]) => <div key={t} className="surface flex flex-col p-6 sm:p-8"><dt className="order-2 mt-1 font-semibold">{t}</dt><dd className="prix order-1 text-4xl text-vert">{v}</dd><dd className="order-3 mt-2 text-gris">{d}</dd></div>)}</dl></section>
       <section id="candidature" className="bg-creme py-16 sm:py-20"><div className="page grid gap-10 lg:grid-cols-[1fr_1.4fr]">
         <div><h2 className="text-[clamp(1.9rem,4vw,3rem)] text-vert">Candidature</h2><p className="mt-3 text-gris">Chaque dossier est examiné par l’équipe Market Home. Préparez un justificatif : registre du commerce, pièce d’identité ou autorisation sanitaire.</p></div>
         <div className="surface p-5 sm:p-8">

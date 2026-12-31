@@ -1,22 +1,18 @@
 import 'server-only'
-import { randomBytes } from 'node:crypto'
 import { audit, notify, system, type Tx } from '../db'
 import { METHODS, type Method } from '../format'
-import { cinetpay } from './cinetpay'
-import { sandbox } from './sandbox'
-import type { PaymentProvider, PaymentRow, ProviderEvent } from './types'
-import { wave } from './wave'
+import { NEED_EMAIL, launch, newReference, payer, providerFor, providers } from './registry'
+import { applySubscription } from './subscriptions'
+import type { Charge, PaymentRow, ProviderEvent } from './types'
 
-export const providers: Record<string, PaymentProvider> = { sandbox, wave, cinetpay }
-export const isLive = () => process.env.PAYMENT_MODE === 'live'
-export const providerFor = (m: Method) => Object.values(providers).find((p) => p.configured() && p.methods.includes(m))
-export const availableMethods = () => (Object.keys(METHODS) as Method[]).map((key) => ({ key, label: METHODS[key], available: !!providerFor(key) }))
-const site = () => (process.env.SITE_URL ?? 'http://localhost:3000').replace(/\/$/, '')
+export { availableMethods, isLive, providerFor, providers } from './registry'
 
 /** Ouvre une tentative de paiement pour un checkout. Une seule peut être ouverte à la fois (contrainte en base). */
 export async function openPayment(checkoutId: string, userId: string, method: Method): Promise<{ url: string } | { error: string }> {
   const provider = providerFor(method)
   if (!provider) return { error: `${METHODS[method]} n’est pas encore disponible.` }
+  const who = await payer(userId, provider)
+  if (!who) return { error: NEED_EMAIL }
   const made = await system(async (tx) => {
     const [c] = await tx`select * from checkouts where id = ${checkoutId} and user_id = ${userId} for update`
     if (!c) return { error: 'Commande introuvable.' }
@@ -24,22 +20,31 @@ export async function openPayment(checkoutId: string, userId: string, method: Me
     if (!due.amount || due.late) return { error: 'Cette commande n’attend plus de paiement.' }
     const old = await tx<PaymentRow[]>`update payments set status = 'cancelled', updated_at = now() where checkout_id = ${c.id} and status in ('pending','processing') returning *`
     const [p] = await tx<PaymentRow[]>`insert into payments(reference, checkout_id, user_id, method, provider, amount, order_ids, is_sandbox)
-      values (${'MHP' + randomBytes(8).toString('hex').toUpperCase()}, ${c.id}, ${userId}, ${method}, ${provider.key}, ${due.amount}, ${due.ids}::uuid[], ${provider.sandbox}) returning *`
+      values (${newReference('MHP')}, ${c.id}, ${userId}, ${method}, ${provider.key}, ${due.amount}, ${due.ids}::uuid[], ${provider.sandbox}) returning *`
     return { p, old }
   })
   if ('error' in made) return { error: made.error! }
   const { p, old } = made
   await Promise.allSettled(old.map((o) => providers[o.provider]?.expire?.(o)))
+  return launch('payments', p, provider, who, `/commande/${checkoutId}`, 'Commande Market Home')
+}
+
+/** Paiements et abonnements récents qu'un prestataire n'a pas encore confirmés. */
+export const openCharges = (provider: string) => system((tx) => tx<Charge[]>`
+  select id, reference, amount, method, provider, provider_ref, status, created_at from payments where provider = ${provider} and provider_ref is not null and status not in ('succeeded','refunded','partially_refunded') and created_at > now() - interval '2 days'
+  union all select id, reference, amount, method, provider, provider_ref, status, created_at from subscriptions where provider = ${provider} and provider_ref is not null and status <> 'succeeded' and created_at > now() - interval '2 days'
+  order by created_at desc limit 60`)
+/** Rattrape une notification perdue ou en retard : on demande l'état au prestataire. */
+export async function recheck(p: Charge) {
+  const provider = providers[p.provider]
+  if (!provider?.check || !provider.configured()) return
   try {
-    const back = `${site()}/commande/${checkoutId}`
-    const s = await provider.create(p, { success: back, error: `${back}?paiement=echec`, webhook: `${site()}/api/paiements/${provider.key}` })
-    await system((tx) => tx`update payments set provider_ref = ${s.providerRef}, redirect_url = ${s.redirectUrl}, updated_at = now() where id = ${p.id}`)
-    return { url: s.redirectUrl }
-  } catch (e) {
-    console.error('Ouverture du paiement impossible', p.reference, e)
-    await system((tx) => tx`update payments set status = 'failed', error = ${String(e).slice(0, 500)}, updated_at = now() where id = ${p.id}`)
-    return { error: `${METHODS[method]} ne répond pas. Réessayez ou choisissez un autre moyen de paiement.` }
-  }
+    const e = await provider.check(p)
+    if (e) return await applyEvent(p.provider, e)
+  } catch (e) { console.error('Relecture du paiement impossible', p.reference, e) }
+}
+export async function recheckAll() {
+  for (const p of Object.values(providers)) if (p.check && p.configured()) for (const c of await openCharges(p.key)) await recheck(c)
 }
 
 /** Seul chemin qui confirme un paiement. Rejouable sans effet : un événement n'est traité qu'une fois. */
@@ -53,6 +58,7 @@ export async function applyEvent(providerKey: string, e: ProviderEvent): Promise
       await tx`update payment_events set outcome = ${outcome}, payment_id = ${paymentId} where id = ${fresh.id}`
       return { outcome, refund }
     }
+    if (e.reference.startsWith('MHA')) return done(await applySubscription(tx, providerKey, e), null)
     const [found] = await tx`select checkout_id from payments where reference = ${e.reference} and provider = ${providerKey}`
     if (!found) return done('unknown_reference', null)
     await tx`select 1 from checkouts where id = ${found.checkout_id} for update`
@@ -77,7 +83,7 @@ export async function applyEvent(providerKey: string, e: ProviderEvent): Promise
       return done('duplicate_payment', p.id, [{ p, amount: p.amount }])
     }
     await tx`update payments set status = 'cancelled' where checkout_id = ${p.checkout_id} and id <> ${p.id} and status in ('pending','processing')`
-    await tx`update payments set status = 'succeeded', error = null, provider_ref = coalesce(${e.providerRef ?? null}, provider_ref), updated_at = now() where id = ${p.id}`
+    await tx`update payments set status = 'succeeded', error = null, method = coalesce(${e.method ?? null}::payment_method, method), provider_ref = coalesce(${e.providerRef ?? null}, provider_ref), updated_at = now() where id = ${p.id}`
     const orders = await tx`select id, number, status, total, partner_id from orders where checkout_id = ${p.checkout_id} order by id for update`
     const late: Late[] = []
     for (const o of orders) {

@@ -1,4 +1,4 @@
-import { applyEvent, providers } from '@/lib/payments'
+import { applyEvent, openCharges, providers } from '@/lib/payments'
 import { SignatureError } from '@/lib/payments/types'
 
 /** Webhooks des prestataires. Seule une notification authentifiée peut confirmer un paiement. */
@@ -6,7 +6,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ provide
   const p = Object.hasOwn(providers, (await params).provider) ? providers[(await params).provider] : null
   if (!p?.configured()) return new Response(null, { status: 404 })
   try {
-    const e = await p.parseWebhook(req)
+    const e = await p.parseWebhook(req, () => openCharges(p.key))
     return Response.json({ outcome: e ? await applyEvent(p.key, e) : 'ignored' })
   } catch (e) {
     if (e instanceof SignatureError) return Response.json({ error: 'signature' }, { status: 401 })

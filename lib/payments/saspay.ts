@@ -1,0 +1,70 @@
+import { createHmac, timingSafeEqual } from 'node:crypto'
+import type { Method } from '../format'
+import { SignatureError, type Charge, type PaymentProvider, type ProviderEvent } from './types'
+
+// D'après https://docs.saspay.me (page de paiement hébergée). Le client y choisit Wave, Orange Money, MTN ou Moov.
+const live = () => process.env.PAYMENT_MODE === 'live'
+type Json = Record<string, unknown>
+async function api(method: 'GET' | 'POST', path: string, body?: object): Promise<Json> {
+  const r = await fetch(`https://api.saspay.me/api/v1${path}`, {
+    method, signal: AbortSignal.timeout(9000), cache: 'no-store', body: body && JSON.stringify(body),
+    headers: { Authorization: `Bearer ${process.env.SASPAY_API_KEY}`, 'Content-Type': 'application/json', Accept: 'application/json' },
+  })
+  const j = (await r.json().catch(() => null)) as Json | null
+  if (!r.ok || !j || j.success === false) throw new Error(`SasPay ${r.status} ${path.split('/')[1]} : ${JSON.stringify(j).slice(0, 300)}`)
+  return (j.data && typeof j.data === 'object' ? j.data : j) as Json
+}
+const operator = (n: unknown): Method | undefined => (Object.entries({ wave: 'wave', orange: 'orange_money', mtn: 'mtn_money', moov: 'moov_money' } as const).find(([k]) => String(n ?? '').toLowerCase().includes(k))?.[1])
+
+/** État réel d'un paiement, relu chez SasPay. Rien n'est confirmé sur la seule foi d'une notification. */
+async function read(p: Charge): Promise<{ tx: string | null; event: ProviderEvent | null }> {
+  if (!p.provider_ref) return { tx: null, event: null }
+  const s = await api('GET', `/checkout-sessions/${encodeURIComponent(p.provider_ref)}/status/`), tx = s.transaction_id ? String(s.transaction_id) : null
+  const base = { reference: p.reference, currency: 'XOF', amount: p.amount }
+  if (s.status === 'PAID' && s.transaction_status === 'SUCCESS' && tx) {
+    const t = await api('GET', `/payments/${encodeURIComponent(tx)}/verify/`)
+    if (t.status !== 'SUCCESS') return { tx, event: null }
+    // Montant demandé, hors frais SasPay ajoutés au client
+    return { tx, event: { ...base, eventId: `${tx}:succeeded`, type: 'payment.succeeded', status: 'succeeded', amount: Number(t.requested_amount), currency: String(t.currency), method: operator(t.network), payload: { session: s, transaction: t } } }
+  }
+  // Un essai refusé n'est pas définitif : le client peut recommencer sur la même page tant qu'elle est ouverte
+  if (['CANCELLED', 'EXPIRED', 'FAILED'].includes(String(s.status)))
+    return { tx, event: { ...base, eventId: `${p.provider_ref}:failed`, type: 'payment.failed', status: 'failed', error: 'Paiement non abouti chez SasPay', payload: s } }
+  return { tx, event: null }
+}
+
+export const saspay: PaymentProvider = {
+  key: 'saspay', methods: ['wave', 'orange_money', 'mtn_money', 'moov_money'],
+  get sandbox() { return !live() },
+  // Une clé de test ne sert jamais en réel, une clé réelle jamais en test
+  configured: () => !!process.env.SASPAY_WEBHOOK_SECRET && !!process.env.SASPAY_API_KEY?.startsWith(live() ? 'sk_live_' : 'sk_test_'),
+  needsEmail: true,
+  async create(p, urls, { label, customer }) {
+    const s = await api('POST', '/checkout-sessions/', {
+      amount: `${p.amount}.00`, currency: 'XOF', country: 'CI', description: label, customer_name: customer.name, customer_email: customer.email,
+      ...(customer.phone ? { customer_phone: customer.phone } : {}), return_url: urls.success, metadata: { reference: p.reference },
+      fee_charge_mode: 'ADD_ON', // les frais SasPay s'ajoutent au montant : ils dépassent la commission de 1 %
+      expires_at: new Date(Date.now() + 30 * 60_000).toISOString(),
+    })
+    if (!s.id || !/^https:\/\//.test(String(s.checkout_url))) throw new Error('SasPay : réponse inattendue')
+    return { redirectUrl: String(s.checkout_url), providerRef: String(s.id) }
+  },
+  async parseWebhook(req, open) {
+    const raw = await req.text(), t = req.headers.get('x-webhook-timestamp') ?? '', got = req.headers.get('x-webhook-signature') ?? ''
+    const want = createHmac('sha256', process.env.SASPAY_WEBHOOK_SECRET!).update(`${t}.${raw}`).digest('hex')
+    if (!/^\d+$/.test(t) || Math.abs(Date.now() / 1000 - Number(t)) > 300 || !/^[0-9a-f]{64}$/.test(got) || !timingSafeEqual(Buffer.from(got), Buffer.from(want))) throw new SignatureError()
+    const b = JSON.parse(raw) as { event?: string; data?: { id?: string; amount?: string; network?: string } }
+    if (!b.event?.startsWith('transaction.') || !b.data?.id) return null
+    // La notification ne cite pas notre page de paiement : on retrouve le paiement en relisant ceux qui attendent, montant identique d'abord
+    const same = (p: Charge) => Number(b.data!.amount) === p.amount, all = (await open()).sort((x, y) => Number(same(y)) - Number(same(x)))
+    for (let i = 0; i < all.length; i += 10) {
+      const seen = await Promise.all(all.slice(i, i + 10).map((p) => read(p).catch(() => null))), hit = seen.find((x) => x?.tx === String(b.data!.id))
+      if (hit) return hit.event && { ...hit.event, method: hit.event.method ?? operator(b.data.network) }
+    }
+    if (b.event === 'transaction.success') console.error('SasPay : transaction sans paiement correspondant', b.data.id)
+    return null
+  },
+  check: async (p) => (await read(p)).event,
+  refund: async () => 'manual', // aucun remboursement par API dans leur documentation
+  async expire(p) { if (p.provider_ref) await api('POST', `/checkout-sessions/${encodeURIComponent(p.provider_ref)}/cancel/`) },
+}

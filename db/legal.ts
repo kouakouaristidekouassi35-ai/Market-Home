@@ -71,8 +71,11 @@ Chaque candidature est examinée par Market Home, qui peut demander des justific
 - Respecter les règles d’hygiène et de sécurité alimentaire en vigueur.
 - Préparer les commandes acceptées dans les délais annoncés.
 
+## Abonnement
+L’inscription et l’ouverture du compte sont gratuites. Pour mettre ses articles en vente, le partenaire règle un abonnement de 5 000 FCFA par mois. Il n’y a pas de prélèvement automatique : chaque mois se paie depuis l’espace partenaire. Sans abonnement en cours, les articles ne sont plus proposés aux clients ; les commandes déjà payées restent à honorer.
+
 ## Commission et reversements
-La commission s’applique au montant des articles livrés, hors frais de livraison. Son taux est indiqué dans l’espace partenaire. Les reversements sont effectués [fréquence].
+La commission s’applique au montant des articles livrés, hors frais de livraison. Son taux est de 1 % sur chaque vente. Les reversements sont effectués [fréquence].
 
 ## Suspension
 Market Home peut suspendre un partenaire en cas de manquement, après l’en avoir informé.` },

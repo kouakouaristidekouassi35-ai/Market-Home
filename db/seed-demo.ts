@@ -37,7 +37,7 @@ export async function seedDemo(url: string) {
     const [house] = await tx`select id from partners where is_house`
     await cover(house.id)
     const [shop] = await tx`insert into partners ${tx({ slug: 'epicerie-demo-marcory', name: 'Épicerie Démo Marcory', type: 'epicerie', status: 'approved', is_demo: true, city_id: abj.id, address: 'Adresse de démonstration, Marcory',
-      description: 'Commerce fictif, créé pour montrer un vendeur partenaire.', commission_rate: 10, prep_min: 25, approved_at: new Date() })} returning id`
+      description: 'Commerce fictif, créé pour montrer un vendeur partenaire.', commission_rate: 1, prep_min: 25, approved_at: new Date() })} returning id`
     await cover(shop.id)
 
     const cat = async (u: string, slug: string) => {
@@ -60,7 +60,7 @@ export async function seedDemo(url: string) {
     for (const r of RESTAURANTS) {
       const house_ = 'house' in r
       const pid = house_ ? house.id : (await tx`insert into partners ${tx({ slug: slugify(r.n), name: r.n, type: r.k === 'sn' ? 'fast_food' : 'restaurant', status: 'approved', is_demo: true, city_id: abj.id,
-        address: `Adresse de démonstration, ${r.zone}`, description: r.d, commission_rate: 15, prep_min: r.prep[0], approved_at: new Date() })} returning id`)[0].id
+        address: `Adresse de démonstration, ${r.zone}`, description: r.d, commission_rate: 1, prep_min: r.prep[0], approved_at: new Date() })} returning id`)[0].id
       if (!house_) await cover(pid)
       const [x] = await tx`insert into restaurants ${tx({ partner_id: pid, slug: slugify(r.n), name: r.n, tagline: r.t, description: r.d, cover_id: (await photo(r.cover)) ?? (await photo(r.alt)), prep_min: r.prep[0], prep_max: r.prep[1], is_featured: house_ })} returning id`
       for (let d = 0; d < 7; d++) await tx`insert into restaurant_hours(restaurant_id, weekday, opens, closes) values (${x.id}, ${d}, ${r.h[0]}, ${r.h[1]})`

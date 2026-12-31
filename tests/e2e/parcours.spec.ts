@@ -53,6 +53,17 @@ test('de l’inscription à l’avis, avec un vendeur, un livreur et l’adminis
     await admin.getByRole('button', { name: 'Donner l’accès livreur' }).click()
     await expect(admin.getByRole('button', { name: 'Mettre à jour' })).toBeVisible()
   })
+  await test.step('le vendeur paie son abonnement avant de vendre', async () => {
+    await client.goto('/recherche?q=attieke+de+dabou')
+    await expect(client.getByRole('link', { name: /Attiéké de Dabou/ })).toHaveCount(0)
+    await seller.goto('/partenaire')
+    await seller.getByRole('link', { name: 'Activer la vente' }).click()
+    await expect(seller.getByText(/5\s000\sFCFA\spar mois/)).toBeVisible()
+    await seller.getByRole('button', { name: 'Orange Money' }).click()
+    await seller.getByRole('button', { name: 'Simuler un paiement réussi' }).click()
+    await expect(seller.getByRole('heading', { name: /En vente jusqu’au/ })).toBeVisible()
+    await expect(seller.getByRole('link', { name: 'Activer la vente' })).toHaveCount(0)
+  })
   let order = ''
   await test.step('le client commande sans compte puis s’inscrit pour payer', async () => {
     await client.goto('/recherche?q=attieke+de+dabou')
@@ -115,7 +126,7 @@ test('de l’inscription à l’avis, avec un vendeur, un livreur et l’adminis
     const fits = async (p: Page, paths: string[]) => { for (const x of paths) { expect((await p.goto(x))!.status(), x).toBe(200); expect(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), x).toBeLessThanOrEqual(0) } }
     await Promise.all([
       fits(client, [order, ...['', '/commandes', '/adresses', '/favoris', '/avis', '/paiements', '/notifications', '/profil'].map((x) => `/compte${x}`)]),
-      fits(seller, ['', '/commandes', '/commandes?vue=historique', '/finances', '/gerer/produits', '/gerer/promotions', '/gerer/zones-desservies', '/gerer/partenaires'].map((x) => `/partenaire${x}`)),
+      fits(seller, ['', '/commandes', '/commandes?vue=historique', '/finances', '/abonnement', '/gerer/produits', '/gerer/promotions', '/gerer/zones-desservies', '/gerer/partenaires'].map((x) => `/partenaire${x}`)),
       fits(driver, ['/livreur', '/livreur?vue=historique']),
     ])
   })

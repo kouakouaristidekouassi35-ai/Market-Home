@@ -7,11 +7,12 @@ import { checkout, quoteFor, saveAddress } from '@/app/actions'
 import type { Cart, CartGroup } from '@/lib/cart'
 import type { City } from '@/lib/catalog'
 import { fcfa, minutes, type Method } from '@/lib/format'
+import { FeeNote, type MethodList } from './order-actions'
 import { AddressFields, Form, type Address } from './form'
 import { Titre, Vide } from './ui/bits'
 
 const place = (a: Address) => [a.street, a.district, a.commune, a.city].filter(Boolean).join(', ')
-export function Checkout({ initial, addresses, cities, me, methods, sandbox }: { initial: Cart; addresses: Address[]; cities: City[]; me: { name: string; phone: string | null; cityId?: number; communeId?: number | null }; methods: { key: Method; label: string; available: boolean }[]; sandbox: boolean }) {
+export function Checkout({ initial, addresses, cities, me, methods, sandbox }: { initial: Cart; addresses: Address[]; cities: City[]; me: { name: string; phone: string | null; cityId?: number; communeId?: number | null }; methods: MethodList; sandbox: boolean }) {
   const [cart, setCart] = useState(initial)
   const [addr, setAddr] = useState(addresses[0]?.id ?? null)
   const [adding, setAdding] = useState(!addresses.length)
@@ -68,6 +69,7 @@ export function Checkout({ initial, addresses, cities, me, methods, sandbox }: {
             <h2 className="mb-4 text-xl text-vert">Comment payer ?</h2>
             {sandbox && <p className="mb-4 flex gap-3 rounded-2xl bg-orange/25 p-4 text-sm"><FlaskConical size={20} className="shrink-0" /><span><b>Paiement de test.</b> Aucun argent ne sera débité et aucune commande réelle ne sera préparée.</span></p>}
             <div className="grid grid-cols-2 gap-2.5" role="radiogroup" aria-label="Moyen de paiement">{methods.map((m) => <label key={m.key} className={`flex min-h-16 items-center gap-3 rounded-2xl border-2 border-sable px-4 font-semibold transition has-[:checked]:border-vert has-[:checked]:bg-creme/60 ${m.available ? 'cursor-pointer active:scale-[0.98]' : 'opacity-50'}`}><input type="radio" name="moyen" className="h-5 w-5 accent-vert" disabled={!m.available} checked={method === m.key} onChange={() => setMethod(m.key)} /><span>{m.label}{!m.available && <span className="block text-xs font-normal">Bientôt disponible</span>}</span></label>)}</div>
+            <FeeNote methods={methods} />
             <label className="mt-5 block"><span className="mb-1.5 block font-semibold">Instructions <span className="text-sm font-normal text-gris">facultatif</span></span><textarea className="champ" rows={2} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Appeler en arrivant" /></label>
           </section>
         </div>
