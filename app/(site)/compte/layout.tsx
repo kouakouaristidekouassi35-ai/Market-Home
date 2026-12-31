@@ -12,9 +12,9 @@ export default async function Layout({ children }: { children: React.ReactNode }
   const pro = [u.permissions.length > 0 && ['/admin', 'Administration'], u.partnerId && ['/partenaire', 'Espace partenaire'], u.agentId && ['/livreur', 'Espace livreur']].filter(Boolean) as [string, string][]
   return (
     <div className="page pt-26 sm:pt-32">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><p className="font-titre text-2xl font-semibold tracking-[-0.03em] text-vert">Bonjour {u.name.split(' ')[0]}</p><div className="flex flex-wrap gap-2">{pro.map(([h, l]) => <Link key={h} href={h} className="btn btn-petit btn-orange">{l}</Link>)}<form action={logout}><button className="btn btn-petit btn-trait">Se déconnecter</button></form></div></div>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><p className="font-titre text-2xl font-semibold tracking-[-0.03em] text-vert">Bonjour {u.name.split(' ')[0]}</p><div className="flex flex-wrap gap-2">{pro.map(([h, l]) => <Link key={h} href={h} className="btn btn-petit btn-vif">{l}</Link>)}<form action={logout}><button className="btn btn-petit btn-trait">Se déconnecter</button></form></div></div>
       <div className="grid items-start gap-7 lg:grid-cols-[14rem_1fr] lg:gap-12">
-        <SideNav label="Mon compte" root="/compte" items={[['/compte', 'Aperçu'], ['/compte/commandes', 'Commandes'], ['/compte/adresses', 'Adresses'], ['/compte/favoris', 'Favoris'], ['/compte/avis', 'Avis'], ['/compte/paiements', 'Paiements'], ['/compte/notifications', 'Notifications', n.n], ['/compte/profil', 'Profil']]} />
+        <SideNav label="Mon compte" root="/compte" items={[['/compte', 'Aperçu'], ['/compte/commandes', 'Commandes'], ['/compte/demandes', 'Devis'], ['/compte/adresses', 'Adresses'], ['/compte/favoris', 'Favoris'], ['/compte/avis', 'Avis'], ['/compte/paiements', 'Paiements'], ['/compte/notifications', 'Notifications', n.n], ['/compte/profil', 'Profil']]} />
         <div className="min-w-0">{children}</div>
       </div>
     </div>

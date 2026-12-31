@@ -16,7 +16,7 @@ export function Steps({ o }: { o: OrderView }) {
         return (
           <li key={s} className="relative flex gap-3.5 pb-4 last:pb-0" aria-current={i === now ? 'step' : undefined}>
             {i < all.length - 1 && <span aria-hidden className={`absolute left-[0.8rem] top-7 h-[calc(100%-1.75rem)] w-0.5 ${i < now ? 'bg-vert' : 'bg-sable'}`} />}
-            <span className={`relative grid h-[1.65rem] w-[1.65rem] shrink-0 place-items-center rounded-t-full rounded-b-md ${i <= now ? 'bg-vert text-orange' : 'bg-sable'}`}>{i <= now && <Check size={14} strokeWidth={3} />}{i === now && o.status !== 'delivered' && <span className="absolute inset-0 animate-ping rounded-full bg-orange/50 [animation-duration:2s]" />}</span>
+            <span className={`relative grid h-[1.65rem] w-[1.65rem] shrink-0 place-items-center rounded-[0.6rem] ${i <= now ? 'bg-vert text-orange' : 'bg-sable'}`}>{i <= now && <Check size={14} strokeWidth={3} />}{i === now && o.status !== 'delivered' && <span className="absolute inset-0 animate-ping rounded-full bg-orange/50 [animation-duration:2s]" />}</span>
             <span className={i > now ? 'text-gris' : i === now ? 'font-bold' : ''}>{s === 'delivered' && o.mode === 'pickup' ? 'Retirée' : STATUS[s]}{e && <span className="block text-sm font-normal text-gris">{date(e.created_at, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>}</span>
           </li>
         )

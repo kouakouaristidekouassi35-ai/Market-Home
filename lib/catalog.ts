@@ -2,6 +2,7 @@ import 'server-only'
 import { cache } from 'react'
 import { cookies } from 'next/headers'
 import { sql } from './db'
+import type { FAMILIES, Shape } from './format'
 
 export type Product = {
   id: string; slug: string; name: string; description: string | null; origin: string | null
@@ -147,3 +148,17 @@ export const getPartners = cache(async () => (await sql`select id, slug, name, t
 export const getBanners = cache(async (placement: string) => (await sql`select * from banners where placement = ${placement} and is_active
   and (starts_at is null or starts_at <= now()) and (ends_at is null or ends_at > now()) order by sort limit 4`) as unknown as
   { id: number; title: string; subtitle: string | null; cta_label: string | null; cta_href: string | null; image_id: string | null }[])
+export type Shop = { id: string; slug: string; name: string; type: string; logo_id: string | null; description: string | null; is_demo: boolean; is_house: boolean; city_name: string | null; products: number; photos: string[] }
+/** Boutiques : vendeurs ayant au moins un produit en vente, avec un aperçu de leur rayon. */
+export async function listShops(slug?: string) {
+  const place = await getPlace()
+  return (await sql`select p.id, p.slug, p.name, p.type, p.logo_id, p.description, p.is_demo, p.is_house, c.name as city_name,
+      (select count(*)::int from v_products x where x.partner_id = p.id) as products,
+      coalesce((select array_agg(image_id) from (select image_id from v_products x where x.partner_id = p.id and image_id is not null order by x.is_featured desc, x.id limit 4) z), '{}') as photos
+    from partners p left join cities c on c.id = p.city_id
+    where p.status = 'approved' and exists (select 1 from v_products x where x.partner_id = p.id)
+      ${slug ? sql`and p.slug = ${slug}` : place ? sql`and serves_city(p.id, ${place.city.id})` : sql``} order by p.is_house desc, p.name limit 60`) as unknown as Shop[]
+}
+export type Service = { id: string; slug: string; name: string; family: keyof typeof FAMILIES; shape: Shape; tagline: string; description: string | null; deliverables: string | null; price_from: number | null; delay: string | null; is_demo: boolean; is_featured: boolean }
+export const listServices = cache(async () => (await sql`select id, slug, name, family, shape, tagline, description, deliverables, price_from, delay, is_demo, is_featured from services
+  where is_active and (not is_demo or setting('demo_visible') = 'oui') order by sort, name`) as unknown as Service[])

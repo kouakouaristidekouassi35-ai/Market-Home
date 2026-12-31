@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { fcfa } from '@/lib/format'
 
 export type Day = { day: string; market: number; food: number }
-const S = [['market', 'Supermarket', '#2a7d55'], ['food', 'MarkFood', '#d2862a']] as const
+const S = [['market', 'Market Place', '#2a7d55'], ['food', 'Mark Food', '#d2862a']] as const
 const short = (d: string) => new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(d))
 const nice = (n: number) => { const p = 10 ** Math.floor(Math.log10(Math.max(n, 1))); return [1, 2, 2.5, 5, 10].map((m) => m * p).find((m) => m >= n)! }
 const k = (n: number) => (n >= 1e6 ? `${(n / 1e6).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} M` : n >= 1000 ? `${(n / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} k` : String(n))

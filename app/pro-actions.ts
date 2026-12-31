@@ -207,7 +207,7 @@ export async function purgeDemo(): R {
       await tx`delete from checkouts where id in ${tx(ids)}`
     }
     await tx`delete from payouts where partner_id in (select id from partners where is_demo)`
-    for (const t of ['promotions', 'meals', 'products', 'partners', 'delivery_zones'] as const) await tx`delete from ${tx(t)} where is_demo`
+    for (const t of ['promotions', 'meals', 'products', 'partners', 'delivery_zones', 'services'] as const) await tx`delete from ${tx(t)} where is_demo`
     await tx`delete from media where credit is not null and not exists (select 1 from product_images p where p.media_id = media.id) and not exists (select 1 from meals m where m.image_id = media.id) and not exists (select 1 from restaurants r where r.cover_id = media.id) and not exists (select 1 from categories c where c.image_id = media.id) and not exists (select 1 from banners b where b.image_id = media.id)`
     await tx`update settings set value = 'non' where key = 'demo_visible'`
     await audit(tx, u.id, 'demonstration.purge', 'settings', undefined, { commandes: ids.length })

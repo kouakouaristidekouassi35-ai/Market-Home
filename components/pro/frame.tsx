@@ -6,8 +6,8 @@ import { Logo } from '../ui/logo'
 export function Frame({ title, root, nav, banner, children }: { title: string; root: string; nav: [string, string, number?][]; banner?: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="min-h-dvh">
-      <header className="sticky top-0 z-40 bg-vert text-creme"><div className="page flex h-16 items-center gap-4"><Link href="/" aria-label="Retour au site" className="rounded-full"><Logo /></Link><span className="etiquette hidden bg-creme/15 sm:inline-flex">{title}</span>
-        <form action={logout} className="ml-auto"><button className="min-h-11 rounded-full px-3 text-sm font-semibold underline underline-offset-4">Se déconnecter</button></form></div><div className="lisiere lisiere-claire !h-[9px] !bg-[length:72px_9px]" aria-hidden /></header>
+      <header className="sticky top-0 z-40 bg-linear-to-r from-vert-nuit to-vert text-creme shadow-pose"><div className="page flex h-16 items-center gap-4"><Link href="/" aria-label="Retour au site" className="rounded-full"><Logo /></Link><span className="etiquette hidden bg-white/15 sm:inline-flex">{title}</span>
+        <form action={logout} className="ml-auto"><button className="min-h-11 rounded-full px-3 text-sm font-semibold underline underline-offset-4">Se déconnecter</button></form></div></header>
       {banner}
       <div className="page grid gap-6 py-6 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-10 lg:py-9"><SideNav label={title} root={root} items={nav} /><main className="min-w-0">{children}</main></div>
     </div>

@@ -28,7 +28,7 @@ export async function ResourceList({ space, name, sp }: { space: Space; name: st
   const cols = r.cols.map((c, i) => ({ ...c, i })).filter((c) => !(a.partnerId && c.label === 'Vendeur'))
   return (
     <>
-      <H1 action={r.create && r.partner !== 'self' || (r.create && space === 'admin') ? <Link href={`${base}/nouveau`} className="btn btn-orange"><Plus size={18} />Ajouter</Link> : null}>{r.label}</H1>
+      <H1 action={r.create && r.partner !== 'self' || (r.create && space === 'admin') ? <Link href={`${base}/nouveau`} className="btn btn-vif"><Plus size={18} />Ajouter</Link> : null}>{r.label}</H1>
       {r.intro && <p className="mb-5 max-w-2xl text-gris">{r.intro}</p>}
       {(r.search || r.filters) && <Search q={sp.q}>{r.filters?.map((f) => <select key={f.name} name={f.name} defaultValue={sp[f.name] ?? ''} aria-label={f.label} className="champ !w-auto"><option value="">{f.label} : tous</option>{f.options!.map(([v, l]) => <option key={v} value={v}>{f.label} : {l.toLowerCase()}</option>)}</select>)}</Search>}
       <p className="mb-2 text-sm text-gris">{total} au total</p>

@@ -1,11 +1,11 @@
 import type { Metadata } from 'next'
+import Image from 'next/image'
 import Link from 'next/link'
 import { ArrowRight } from 'lucide-react'
 import { applyPartner } from '@/app/pro-actions'
 import { Field, Form } from '@/components/form'
 import { SelectField, TextField } from '@/components/form-more'
 import { Titre } from '@/components/ui/bits'
-import { Mark } from '@/components/ui/logo'
 import { getUser } from '@/lib/auth'
 import { getCities } from '@/lib/catalog'
 import { PARTNER_TYPES } from '@/lib/format'
@@ -15,9 +15,8 @@ export default async function Page() {
   const [u, cities] = await Promise.all([getUser(), getCities()])
   return (
     <>
-      <section data-ton="nuit" className="relative isolate overflow-hidden bg-vert text-creme"><Mark className="flotte absolute -right-20 bottom-[-6rem] -z-10 h-[30rem] text-vert-2" /><div className="page pb-16 pt-32 sm:pb-24 sm:pt-44"><Titre className="max-w-[13ch] text-[clamp(2.6rem,8.5vw,6.2rem)]">Votre commerce, ouvert partout.</Titre><p className="entrer mt-5 max-w-lg text-lg text-creme/85" style={{ '--d': '450ms' } as React.CSSProperties}>Vendez vos produits ou vos plats en ligne. Vous gardez la main sur vos prix, vos stocks et vos horaires.</p><a href="#candidature" className="btn btn-orange mt-8">Déposer ma candidature <ArrowRight size={18} /></a></div></section>
-      <div className="lisiere" aria-hidden />
-      <section className="page grid gap-10 py-16 md:grid-cols-3">{[['Votre catalogue', 'Produits, formats, promotions, menus et options : tout se gère depuis un téléphone.'], ['Vos commandes', 'Acceptez, préparez, remettez. Le stock se met à jour tout seul à chaque vente.'], ['Vos revenus', 'Ventes, commissions et reversements sont détaillés commande par commande.']].map(([t, d]) => <div key={t} className="lever border-t-4 border-orange pt-5"><h2 className="text-2xl text-vert">{t}</h2><p className="mt-2 text-gris">{d}</p></div>)}</section>
+      <section data-ton="nuit" className="relative isolate overflow-hidden bg-[radial-gradient(70%_80%_at_75%_50%,#1c8259,#0a3d2a_55%,#051c13)] text-creme"><Image src="/scene/ensemble.webp" alt="" width={1000} height={692} preload sizes="(min-width: 1024px) 50vw, 90vw" className="flotte absolute bottom-6 right-[1%] -z-10 hidden h-auto w-[50%] md:block" /><div className="page pb-16 pt-32 sm:pb-24 sm:pt-44"><Titre className="max-w-[11ch] text-[clamp(2.6rem,8.5vw,6.2rem)]">Votre commerce, ouvert partout.</Titre><p className="entrer mt-5 max-w-lg text-lg text-creme/85" style={{ '--d': '450ms' } as React.CSSProperties}>Vendez vos produits ou vos plats en ligne. Vous gardez la main sur vos prix, vos stocks et vos horaires.</p><a href="#candidature" className="btn btn-vif mt-8">Déposer ma candidature <ArrowRight size={18} /></a></div></section>
+      <section className="page grid gap-10 py-16 md:grid-cols-3">{[['Votre catalogue', 'Produits, formats, promotions, menus et options : tout se gère depuis un téléphone.'], ['Vos commandes', 'Acceptez, préparez, remettez. Le stock se met à jour tout seul à chaque vente.'], ['Vos revenus', 'Ventes, commissions et reversements sont détaillés commande par commande.']].map(([t, d]) => <div key={t} className="lever carte-market relief p-6 sm:p-8"><h2 className="text-2xl text-vert">{t}</h2><p className="mt-2 text-gris">{d}</p></div>)}</section>
       <section id="candidature" className="bg-creme py-16 sm:py-20"><div className="page grid gap-10 lg:grid-cols-[1fr_1.4fr]">
         <div><h2 className="text-[clamp(1.9rem,4vw,3rem)] text-vert">Candidature</h2><p className="mt-3 text-gris">Chaque dossier est examiné par l’équipe Market Home. Préparez un justificatif : registre du commerce, pièce d’identité ou autorisation sanitaire.</p></div>
         <div className="surface p-5 sm:p-8">

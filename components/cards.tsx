@@ -2,12 +2,14 @@
 import { ViewTransition, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Check, Heart, LoaderCircle, Plus, SlidersHorizontal } from 'lucide-react'
+import { ArrowUpRight, Check, Heart, LoaderCircle, Plus, SlidersHorizontal } from 'lucide-react'
 import { toggleFavorite } from '@/app/actions'
-import type { Meal, Product, Restaurant } from '@/lib/catalog'
-import { fcfa, minutes } from '@/lib/format'
+import type { Meal, Product, Restaurant, Service, Shop } from '@/lib/catalog'
+import { FAMILIES, PARTNER_TYPES, fcfa, minutes } from '@/lib/format'
 import { useCart } from './cart'
+import { Objet } from './objet'
 import { Demo, Note, Ouvert, Prix, Promo } from './ui/bits'
+import { Mark } from './ui/logo'
 import { Photo } from './ui/photo'
 
 export function Fav({ kind, id, on, className = '' }: { kind: 'product' | 'meal' | 'restaurant'; id: string; on: boolean; className?: string }) {
@@ -28,93 +30,121 @@ export function AddButton({ variantId, mealId, label, disabled }: { variantId?: 
   const { add } = useCart()
   const [state, setState] = useState<'idle' | 'busy' | 'ok'>('idle')
   return (
-    <button type="button" disabled={disabled || state === 'busy'} aria-label={label} data-ajout
+    <button type="button" disabled={disabled || state === 'busy'} aria-label={label} data-ajout data-ok={state === 'ok'} className="plus"
       onClick={async (e) => {
         const el = e.currentTarget
         setState('busy')
         const ok = await add({ variantId, mealId, qty: 1 }, el)
         setState(ok ? 'ok' : 'idle')
         if (ok) setTimeout(() => setState('idle'), 1400)
-      }}
-      className={`grid h-11 w-11 shrink-0 place-items-center rounded-full transition duration-300 ease-ressort hover:scale-110 active:scale-85 disabled:opacity-40 disabled:hover:scale-100 ${state === 'ok' ? 'bg-orange text-vert-nuit' : 'bg-vert text-creme'}`}>
-      {state === 'busy' ? <LoaderCircle size={20} className="animate-spin" /> : state === 'ok' ? <Check size={20} className="bat" /> : <Plus size={20} />}
+      }}>
+      {state === 'busy' ? <LoaderCircle size={21} className="animate-spin" /> : state === 'ok' ? <Check size={22} strokeWidth={2.6} className="bat" /> : <Plus size={22} strokeWidth={2.4} />}
     </button>
   )
 }
 
-/** Produit de rayon : cadre droit, fond clair. */
+/** Market Place : le produit posé sur un socle clair, en relief. */
 export function ProductCard({ p, fav, sizes = '(min-width: 1024px) 22vw, (min-width: 640px) 30vw, 46vw', priority, vt = true }: { p: Product; vt?: boolean; fav: boolean; sizes?: string; priority?: boolean }) {
   const out = p.total_stock === 0
   return (
-    <article data-envol className="lever group relative flex flex-col">
-      <div className="relative">
-        <Link href={`/supermarket/${p.slug}`} tabIndex={-1} aria-hidden data-photo className="relative block aspect-[4/5] overflow-hidden rounded-[1.25rem] bg-sable">
-          <ViewTransition name={vt ? `p-${p.id}` : 'auto'} share="photo" default="none"><span className="absolute inset-0"><Photo id={p.image_id} alt="" sizes={sizes} priority={priority} className={`transition duration-700 ease-sortie group-hover:scale-107 ${out ? 'grayscale-75 opacity-70' : ''}`} /></span></ViewTransition>
-        </Link>
-        <div className="pointer-events-none absolute left-2.5 top-2.5 flex flex-col items-start gap-1.5">{p.percent != null && <Promo percent={p.percent} />}{p.is_demo && <Demo />}</div>
-        <Fav kind="product" id={p.id} on={fav} className="!absolute right-2 top-2" />
-        {out && <span className="etiquette absolute bottom-3 left-3 bg-encre text-white">Rupture de stock</span>}
-        {!out && p.total_stock <= 5 && <span className="etiquette absolute bottom-3 left-3 bg-white/95 text-braise">Plus que {p.total_stock}</span>}
-      </div>
-      <div className="flex flex-1 items-end justify-between gap-2 px-0.5 pt-3">
-        <div className="min-w-0">
-          <h3 className="font-texte text-[0.98rem] font-bold leading-snug tracking-normal"><Link href={`/supermarket/${p.slug}`} className="after:absolute after:inset-0 after:content-[''] group-hover:underline">{p.name}</Link></h3>
-          <p className="truncate text-sm text-gris">{p.variants > 1 ? `${p.variants} formats` : p.variant_label}{p.origin && ` · ${p.origin}`}</p>
-          <Prix price={p.price} base={p.base_price} percent={p.percent} prefix={p.variants > 1 ? 'dès' : undefined} size="text-[1.05rem]" />
+    <article data-envol data-u="market" className="lever group relative h-full min-w-0 text-encre">
+      <div className="carte-market relief flex h-full flex-col p-2 sm:p-2.5">
+        <span className="reflet" />
+        <div className="plan-1 relative">
+          <Link href={`/supermarket/${p.slug}`} tabIndex={-1} aria-hidden data-photo className="relative block aspect-square overflow-hidden rounded-[1.3rem] bg-creme">
+            <ViewTransition name={vt ? `p-${p.id}` : 'auto'} share="photo" default="none"><span className="absolute inset-0"><Photo id={p.image_id} alt="" sizes={sizes} priority={priority} className={`transition duration-900 ease-sortie group-hover:scale-110 ${out ? 'grayscale-75 opacity-70' : ''}`} /></span></ViewTransition>
+          </Link>
+          <div className="pointer-events-none absolute left-2 top-2 flex flex-col items-start gap-1.5">{p.percent != null && <Promo percent={p.percent} />}{p.is_demo && <Demo />}</div>
+          <Fav kind="product" id={p.id} on={fav} className="!absolute right-1.5 top-1.5" />
+          {out && <span className="etiquette absolute bottom-2 left-2 bg-encre text-white">Rupture de stock</span>}
+          {!out && p.total_stock <= 5 && <span className="etiquette absolute bottom-2 left-2 bg-white text-braise">Plus que {p.total_stock}</span>}
         </div>
-        <span className="relative z-10">
-          {p.variants > 1 ? <Link href={`/supermarket/${p.slug}`} aria-label={`Choisir le format, ${p.name}`} className="grid h-11 w-11 place-items-center rounded-full bg-vert text-creme transition duration-300 ease-ressort hover:scale-110 active:scale-85"><SlidersHorizontal size={18} /></Link>
-            : <AddButton variantId={p.variant_id} label={`Ajouter ${p.name} au panier`} disabled={out} />}
-        </span>
+        <div className="flex flex-1 flex-col px-1.5 pb-1 pt-3">
+          <h3 className="text-[1.05rem]"><Link href={`/supermarket/${p.slug}`} className="after:absolute after:inset-0 after:content-['']">{p.name}</Link></h3>
+          <p className="mt-0.5 truncate text-sm text-gris">{p.variants > 1 ? `${p.variants} formats` : p.variant_label}{p.origin && ` · ${p.origin}`}</p>
+          <div className="mt-auto flex items-end justify-between gap-1 pt-2">
+            <Prix price={p.price} base={p.base_price} percent={p.percent} prefix={p.variants > 1 ? 'dès' : undefined} size="text-[1.08rem] sm:text-[1.2rem]" />
+            <span className="plan-2 relative z-10">
+              {p.variants > 1 ? <Link href={`/supermarket/${p.slug}`} aria-label={`Choisir le format, ${p.name}`} className="plus"><SlidersHorizontal size={19} /></Link>
+                : <AddButton variantId={p.variant_id} label={`Ajouter ${p.name} au panier`} disabled={out} />}
+            </span>
+          </div>
+        </div>
       </div>
     </article>
   )
 }
 
-/** Plat : la photo passe sous l'arche du logo. */
-export function MealCard({ p, fav, dark = false, sizes = '(min-width: 1024px) 22vw, (min-width: 640px) 30vw, 46vw', hideRestaurant, vt = true }: { p: Meal; vt?: boolean; fav: boolean; dark?: boolean; sizes?: string; hideRestaurant?: boolean }) {
+/** Mark Food : la photo prend toute la carte, le texte vient dans sa pénombre. */
+export function MealCard({ p, fav, sizes = '(min-width: 1024px) 24vw, (min-width: 640px) 31vw, 47vw', hideRestaurant, vt = true }: { p: Meal; vt?: boolean; fav: boolean; sizes?: string; hideRestaurant?: boolean }) {
   const off = !p.is_available || !p.is_open
   return (
-    <article data-envol className="lever group relative flex flex-col">
-      <div className="relative">
-        <Link href={`/food/plats/${p.slug}`} tabIndex={-1} aria-hidden data-photo className="arche relative block aspect-[4/5] bg-vert-2">
-          <ViewTransition name={vt ? `m-${p.id}` : 'auto'} share="photo" default="none"><span className="absolute inset-0"><Photo id={p.image_id} alt="" sizes={sizes} className={`transition duration-700 ease-sortie group-hover:scale-107 ${off ? 'grayscale-50 opacity-75' : ''}`} /></span></ViewTransition>
+    <article data-envol data-u="food" className="lever group relative h-full min-w-0 text-white">
+      <div className="carte-food relief aspect-[3/4] h-full w-full">
+        <Link href={`/food/plats/${p.slug}`} tabIndex={-1} aria-hidden data-photo className="absolute inset-0 block">
+          <ViewTransition name={vt ? `m-${p.id}` : 'auto'} share="photo" default="none"><span className="absolute inset-0"><Photo id={p.image_id} alt="" sizes={sizes} className={`transition duration-[1200ms] ease-sortie group-hover:rotate-1 group-hover:scale-112 ${off ? 'grayscale-50' : ''}`} /></span></ViewTransition>
+          <span className="absolute inset-0 bg-[linear-gradient(to_top,rgb(28_11_2/.94)_0%,rgb(28_11_2/.78)_34%,rgb(28_11_2/.08)_66%)]" />
         </Link>
-        <div className="pointer-events-none absolute bottom-3 left-3 flex flex-wrap gap-1.5">{p.percent != null && <Promo percent={p.percent} />}{p.is_demo && <Demo />}{!p.is_available ? <span className="etiquette bg-encre text-white">Indisponible</span> : !p.is_open && <Ouvert open={false} />}</div>
-        <Fav kind="meal" id={p.id} on={fav} className="!absolute -right-1 top-0" />
-      </div>
-      <div className="flex flex-1 items-end justify-between gap-2 px-0.5 pt-3">
-        <div className="min-w-0">
-          <h3 className="font-texte text-[0.98rem] font-bold leading-snug tracking-normal"><Link href={`/food/plats/${p.slug}`} className="after:absolute after:inset-0 after:content-[''] group-hover:underline">{p.name}</Link></h3>
-          <p className={`truncate text-sm ${dark ? 'text-creme/75' : 'text-gris'}`}>{!hideRestaurant && `${p.restaurant_name} · `}{minutes(p.prep_min)}</p>
-          <Prix price={p.price} base={p.base_price} percent={p.percent} size="text-[1.05rem]" dark={dark} />
+        <span className="reflet" />
+        <div className="pointer-events-none absolute left-2.5 top-2.5 flex flex-col items-start gap-1.5">{p.percent != null && <Promo percent={p.percent} />}{p.is_demo && <Demo />}{!p.is_available ? <span className="etiquette bg-encre text-white">Indisponible</span> : !p.is_open && <Ouvert open={false} />}</div>
+        <Fav kind="meal" id={p.id} on={fav} className="!absolute right-2 top-2" />
+        <div className="absolute inset-x-3 bottom-3 sm:inset-x-4 sm:bottom-4">
+          <h3 className="text-[1.12rem] sm:text-xl"><Link href={`/food/plats/${p.slug}`} className="after:absolute after:-inset-4 after:-top-60 after:content-['']">{p.name}</Link></h3>
+          <p className="mt-0.5 line-clamp-1 text-sm text-white/85">{!hideRestaurant && `${p.restaurant_name} · `}{minutes(p.prep_min)}</p>
+          <div className="mt-1.5 flex items-end justify-between gap-1">
+            <Prix price={p.price} base={p.base_price} percent={p.percent} size="text-[1.08rem] sm:text-[1.2rem]" dark />
+            <span className="relative z-10">
+              {p.has_options ? <Link href={`/food/plats/${p.slug}`} aria-label={`Personnaliser ${p.name}`} className="plus"><SlidersHorizontal size={19} /></Link>
+                : <AddButton mealId={p.id} label={`Ajouter ${p.name} au panier`} disabled={off} />}
+            </span>
+          </div>
         </div>
-        <span className="relative z-10">
-          {p.has_options ? <Link href={`/food/plats/${p.slug}`} aria-label={`Personnaliser ${p.name}`} className={`grid h-11 w-11 place-items-center rounded-full transition duration-300 ease-ressort hover:scale-110 active:scale-85 ${dark ? 'bg-orange text-vert-nuit' : 'bg-vert text-creme'}`}><SlidersHorizontal size={18} /></Link>
-            : <AddButton mealId={p.id} label={`Ajouter ${p.name} au panier`} disabled={off} />}
-        </span>
       </div>
     </article>
   )
 }
 
-export function RestaurantCard({ r, sizes = '(min-width: 1024px) 40vw, 85vw' }: { r: Restaurant; sizes?: string }) {
+export function RestaurantCard({ r, sizes = '(min-width: 1024px) 40vw, 90vw' }: { r: Restaurant; sizes?: string }) {
   return (
-    <article className="lever group relative">
-      <div className="relative aspect-[16/11] overflow-hidden rounded-[1.5rem] bg-vert-2">
-        <ViewTransition name={`r-${r.id}`} share="photo" default="none"><span className="absolute inset-0"><Photo id={r.cover_id} alt="" sizes={sizes} className="transition duration-700 ease-sortie group-hover:scale-105" /></span></ViewTransition>
-        <span className="absolute inset-0 bg-gradient-to-t from-vert-nuit/85 via-vert-nuit/10 to-transparent" aria-hidden />
+    <article className="lever group relative h-full min-w-0 text-encre">
+      <div className="carte-food relief flex h-full min-h-80 flex-col justify-end p-3 sm:min-h-96">
+        <ViewTransition name={`r-${r.id}`} share="photo" default="none"><span className="absolute inset-0"><Photo id={r.cover_id} alt="" sizes={sizes} className="transition duration-[1200ms] ease-sortie group-hover:scale-108" /></span></ViewTransition>
+        <span className="reflet" />
         <div className="absolute left-3 top-3 flex gap-1.5"><Ouvert open={r.is_open} />{r.is_demo && <Demo />}</div>
-        <div className="absolute inset-x-4 bottom-4 text-creme">
-          <h3 className="text-xl"><Link href={`/food/restaurants/${r.slug}`} className="after:absolute after:inset-0 after:content-['']">{r.name}</Link></h3>
-          <p className="text-sm text-creme/85">{r.tagline}</p>
+        <div className="verre relative rounded-[1.4rem] p-4 transition-transform duration-500 ease-sortie group-hover:-translate-y-1">
+          <h3 className="text-2xl"><Link href={`/food/restaurants/${r.slug}`} className="after:absolute after:-inset-96 after:content-['']">{r.name}</Link></h3>
+          <p className="text-gris">{r.tagline}</p>
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+            <Note value={r.rating} count={r.review_count} /><span>{minutes(r.prep_min, r.prep_max)}</span>
+            {r.fee_from != null && <span>Livraison dès <b className="prix">{fcfa(r.fee_from)}</b></span>}
+          </div>
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 pt-3 text-sm">
-        <Note value={r.rating} count={r.review_count} />
-        <span>{minutes(r.prep_min, r.prep_max)} de préparation</span>
-        {r.fee_from != null && <span>Livraison dès <b className="prix">{fcfa(r.fee_from)}</b></span>}
+    </article>
+  )
+}
+export function ShopCard({ s }: { s: Shop }) {
+  return (
+    <article className="lever group relative h-full min-w-0">
+      <div className="carte-market relief flex h-full flex-col p-3"><span className="reflet" />
+        <div className="grid grid-cols-3 gap-2">{[0, 1, 2].map((i) => <span key={i} className={`relative block aspect-[4/5] overflow-hidden rounded-[1.2rem] bg-creme ${i === 1 ? 'plan-2' : 'plan-1'}`}><Photo id={s.photos[i] ?? null} alt="" sizes="(min-width: 1024px) 12vw, 30vw" className="transition duration-900 ease-sortie group-hover:scale-110" /></span>)}</div>
+        <div className="flex flex-1 items-center gap-3.5 px-1.5 pb-1 pt-4">
+          <span className="relative grid h-13 w-13 shrink-0 place-items-center overflow-hidden rounded-2xl bg-vert text-white">{s.logo_id ? <Photo id={s.logo_id} alt="" sizes="52px" /> : <Mark className="h-6" />}</span>
+          <div className="min-w-0 flex-1"><h3 className="truncate text-xl text-vert"><Link href={`/boutiques/${s.slug}`} className="after:absolute after:inset-0 after:content-['']">{s.name}</Link></h3><p className="text-sm text-gris">{PARTNER_TYPES[s.type as keyof typeof PARTNER_TYPES]} · {s.products} produit{s.products > 1 ? 's' : ''}{s.city_name && ` · ${s.city_name}`}</p></div>{s.is_demo && <Demo />}
+        </div>
       </div>
+    </article>
+  )
+}
+/** Service : panneau de verre dans la nuit, objet dont les couches s'écartent. */
+export function ServiceCard({ s }: { s: Service }) {
+  return (
+    <article className="carte-service relief lever group flex h-full flex-col p-5 sm:p-6"><span className="reflet" />
+      <Objet shape={s.shape} className="mx-auto mb-6 mt-2 w-[74%] max-w-60" />
+      <div className="flex items-center justify-between gap-2"><span className="text-sm font-semibold text-[#7dffc4]">{FAMILIES[s.family]}</span>{s.is_demo && <Demo />}</div>
+      <h3 className="mt-1.5 text-2xl"><Link href={`/services/${s.slug}`} className="after:absolute after:inset-0 after:content-['']">{s.name}</Link></h3>
+      <p className="mt-2 text-[#c2ddd0]">{s.tagline}</p>
+      <p className="mt-auto flex items-center justify-between pt-5 font-semibold"><span>{s.price_from ? <>Dès <span className="prix">{fcfa(s.price_from)}</span></> : 'Sur devis'}</span><ArrowUpRight size={22} className="text-[#7dffc4] transition-transform duration-400 ease-ressort group-hover:-translate-y-1 group-hover:translate-x-1" /></p>
     </article>
   )
 }

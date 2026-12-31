@@ -1,3 +1,4 @@
+import Image from 'next/image'
 import { fcfa } from '@/lib/format'
 
 export function Titre({ children, as: T = 'h1', delay = 0, className = '' }: { children: string; as?: 'h1' | 'h2'; delay?: number; className?: string }) {
@@ -19,12 +20,12 @@ export function Prix({ price, base, percent, prefix, size = 'text-lg', dark = fa
     </span>
   )
 }
-export const Promo = ({ percent }: { percent: number }) => <span className="etiquette prix bg-orange text-vert-nuit">−{percent} %</span>
+export const Promo = ({ percent }: { percent: number }) => <span className="etiquette prix bg-orange text-[#2b1203]">−{percent} %</span>
 export const Demo = () => <span className="etiquette bg-white/90 text-encre shadow-sm" title="Article fictif du catalogue de démonstration">Démo</span>
 export function Vide({ titre, children, action }: { titre: string; children?: React.ReactNode; action?: React.ReactNode }) {
   return (
-    <div className="surface mx-auto grid max-w-xl justify-items-center gap-4 px-6 py-14 text-center">
-      <span className="lisiere w-36" aria-hidden />
+    <div className="surface mx-auto grid max-w-xl text-encre justify-items-center gap-4 px-6 py-14 text-center">
+      <Image src="/scene/ensemble.webp" alt="" width={1000} height={692} sizes="240px" className="flotte -mt-4 h-auto w-52" />
       <h2 className="text-2xl text-vert">{titre}</h2>
       {children && <div className="text-gris">{children}</div>}
       {action}
@@ -36,5 +37,5 @@ export function Note({ value, count }: { value: number | null; count: number }) 
   return <span className="inline-flex items-center gap-1.5 text-sm font-semibold"><svg viewBox="0 0 20 20" className="h-4 fill-orange" aria-hidden><path d="m10 1.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9L10 14.9l-5.2 2.8 1-5.9L1.500 7.700l5.900-.8z" /></svg><span className="prix">{value.toLocaleString('fr-FR')}</span><span className="font-normal text-gris">({count} avis)</span></span>
 }
 export const Ouvert = ({ open }: { open: boolean }) => (
-  <span className={`etiquette ${open ? 'bg-vert text-creme' : 'bg-white/90 text-encre'}`}><span className={`h-1.5 w-1.5 rounded-full ${open ? 'bg-orange' : 'bg-gris'}`} />{open ? 'Ouvert' : 'Fermé'}</span>
+  <span className={`etiquette ${open ? 'bg-emeraude text-white' : 'bg-white/92 text-encre'}`}><span className={`h-1.5 w-1.5 rounded-full ${open ? 'bg-lueur' : 'bg-gris'}`} />{open ? 'Ouvert' : 'Fermé'}</span>
 )

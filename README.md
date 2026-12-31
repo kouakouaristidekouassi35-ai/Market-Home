@@ -1,6 +1,6 @@
 # Market Home
 
-Plateforme ivoirienne de courses (**Market Supermarket**, `/supermarket`) et de restauration (**MarkFood**, `/food`).
+Plateforme ivoirienne à trois univers : **Market Place** (boutiques et produits, `/supermarket` et `/boutiques`), **Mark Food** (restaurants et repas, `/food`) et **Service** (services numériques sur devis, `/services`).
 Next.js 16, React 19, TypeScript, Tailwind 4, Motion, PostgreSQL 16.
 
 ## Démarrer

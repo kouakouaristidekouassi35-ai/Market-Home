@@ -12,7 +12,7 @@ export function CartPage() {
   return (
     <div className="page pt-26 sm:pt-34">
       <Titre className="mb-8 text-[clamp(2.2rem,6vw,4.2rem)] text-vert">Votre panier</Titre>
-      {!cart.count ? <Vide titre="Rien dans le sac pour l’instant" action={<div className="flex flex-wrap justify-center gap-3"><Link className="btn" href="/supermarket">Faire mes courses</Link><Link className="btn btn-orange" href="/food">Commander un repas</Link></div>}>Courses et repas se retrouvent ici, dans un seul panier.</Vide> : (
+      {!cart.count ? <Vide titre="Rien dans le sac pour l’instant" action={<div className="flex flex-wrap justify-center gap-3"><Link className="btn" href="/supermarket">Faire mes courses</Link><Link className="btn btn-vif" href="/food">Commander un repas</Link></div>}>Courses et repas se retrouvent ici, dans un seul panier.</Vide> : (
         <div className="grid items-start gap-6 lg:grid-cols-[1fr_23rem] lg:gap-10">
           <div className="space-y-5">
             {cart.groups.map((g, i) => (
@@ -30,7 +30,7 @@ export function CartPage() {
               {cart.groups.map((g) => <div key={g.key} className="contents text-gris"><dt>Livraison {g.vendor}</dt><dd className="prix text-right">{g.quote ? (g.quote.fee ? fcfa(g.quote.fee) : 'Offerte') : 'À préciser'}</dd></div>)}
               <dt className="mt-2 border-t border-sable pt-4 font-bold">{fees == null ? 'Total hors livraison' : 'Total estimé'}</dt><dd className="prix mt-2 border-t border-sable pt-3.5 text-right text-xl">{fcfa(cart.subtotal + (fees ?? 0))}</dd>
             </dl>
-            <Link href="/commander" className="btn btn-orange mt-5 w-full">Commander <ArrowRight size={18} /></Link>
+            <Link href="/commander" className="btn btn-vif mt-5 w-full">Commander <ArrowRight size={18} /></Link>
             <p className="mt-3 text-sm text-gris">Les frais définitifs dépendent de l’adresse et du mode de réception choisis à l’étape suivante.</p>
           </aside>
         </div>

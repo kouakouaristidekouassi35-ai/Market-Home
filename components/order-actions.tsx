@@ -25,7 +25,7 @@ export const RemoveAddress = ({ id }: { id: string }) => <Act run={() => deleteA
 export function PayAgain({ id, methods }: { id: string; methods: { key: Method; label: string; available: boolean }[] }) {
   const [busy, start] = useTransition(), [err, setErr] = useState('')
   const router = useRouter()
-  return <div><div className="flex flex-wrap gap-2.5">{methods.filter((m) => m.available).map((m) => <button key={m.key} className="btn btn-orange btn-petit" disabled={busy} onClick={() => start(async () => { const r = await payAgain(id, m.key); if ('url' in r) { if (r.url.startsWith('/')) router.push(r.url); else location.assign(r.url) } else setErr(r.error) })}>{m.label}</button>)}</div>{err && <p role="alert" className="mt-3 font-semibold">{err}</p>}</div>
+  return <div><div className="flex flex-wrap gap-2.5">{methods.filter((m) => m.available).map((m) => <button key={m.key} className="btn btn-vif btn-petit" disabled={busy} onClick={() => start(async () => { const r = await payAgain(id, m.key); if ('url' in r) { if (r.url.startsWith('/')) router.push(r.url); else location.assign(r.url) } else setErr(r.error) })}>{m.label}</button>)}</div>{err && <p role="alert" className="mt-3 font-semibold">{err}</p>}</div>
 }
 export function Simulate({ reference }: { reference: string }) {
   return <div className="grid gap-3"><Act tone="" run={() => simulatePayment(reference, 'succeeded')}>Simuler un paiement réussi</Act><Act tone="btn-trait" run={() => simulatePayment(reference, 'failed')}>Simuler un échec</Act></div>

@@ -1,67 +1,120 @@
 'use client'
 import { useEffect, useRef, useState, useTransition } from 'react'
+import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { ChevronDown, Home, MapPin, Search, ShoppingBasket, UtensilsCrossed, UserRound, X, Check } from 'lucide-react'
+import { ArrowRight, BadgePercent, ChevronDown, Clock, FileText, LayoutGrid, MapPin, Menu, MessageSquareText, Search, Store, UserRound, UtensilsCrossed, X, Check } from 'lucide-react'
 import { setPlace } from '@/app/actions'
 import type { City } from '@/lib/catalog'
 import { fcfa } from '@/lib/format'
+import { UNIVERS, universOf, type Univers } from '@/lib/univers'
 import { CartButton } from './cart'
 import { Logo } from './ui/logo'
 import { Photo } from './ui/photo'
 
 type Place = { cityId: number; communeId: number | null; label: string } | null
-const NAV = [['/', 'Accueil'], ['/supermarket', 'Supermarket'], ['/food', 'MarkFood'], ['/promotions', 'Promotions'], ['/devenir-partenaire', 'Devenir partenaire']] as const
-const isOn = (path: string, href: string) => (href === '/' ? path === '/' : path === href || path.startsWith(href + '/'))
+type Panel = 'search' | 'place' | 'menu' | null
+const COMMUN: [string, string][] = [['/boutiques', 'Boutiques'], ['/food/restaurants', 'Restaurants'], ['/promotions', 'Promotions'], ['/devenir-partenaire', 'Vendre']]
+const LISTE = Object.entries(UNIVERS) as [Univers, (typeof UNIVERS)[Univers]][]
+/** Ouvre un panneau de l'en-tête depuis n'importe quelle page. */
+export const ouvrir = (p: Exclude<Panel, null>) => window.dispatchEvent(new CustomEvent('mh:panneau', { detail: p }))
 
 export function Header({ cities, place, user }: { cities: City[]; place: Place; user: { name: string; href: string } | null }) {
   const [top, setTop] = useState(true)
-  const [panel, setPanel] = useState<'search' | 'place' | null>(null)
-  const path = usePathname()
+  const [panel, setPanel] = useState<Panel>(null)
+  const path = usePathname(), u = universOf(path), here = u && UNIVERS[u]
   useEffect(() => {
-    const f = () => setTop(window.scrollY < 24)
+    const f = () => setTop(window.scrollY < 24), g = (e: Event) => setPanel((e as CustomEvent<Panel>).detail)
     f()
-    addEventListener('scroll', f, { passive: true })
-    return () => removeEventListener('scroll', f)
+    addEventListener('scroll', f, { passive: true }); addEventListener('mh:panneau', g)
+    return () => { removeEventListener('scroll', f); removeEventListener('mh:panneau', g) }
   }, [])
+  const lien = user?.href ?? '/connexion'
   return (
     <>
-      <header className="entete fixed inset-x-0 top-0 z-50 px-2 pt-2 transition-colors duration-300 sm:px-4 sm:pt-3" data-haut={top}>
-        <div className="relative mx-auto flex h-14 max-w-[86rem] items-center gap-1 px-3 sm:h-16 sm:px-5">
-          <span className="fond verre absolute inset-0 -z-10 rounded-full shadow-pose" aria-hidden />
-          <Link href="/" aria-label="Market Home, accueil" className="mr-auto flex h-11 items-center rounded-full lg:mr-6"><Logo /></Link>
-          <nav aria-label="Principale" className="mr-auto hidden items-center lg:flex">
-            {NAV.map(([href, label]) => (
-              <Link key={href} href={href} aria-current={isOn(path, href) ? 'page' : undefined} className="group relative px-3 py-3 text-[0.92rem] font-semibold">
-                {label}<span aria-hidden className={`absolute bottom-0 left-1/2 h-2 w-4 -translate-x-1/2 rounded-t-full border-2 border-b-0 border-orange transition duration-300 ease-ressort ${isOn(path, href) ? '' : 'translate-y-1 scale-50 opacity-0 group-hover:translate-y-0 group-hover:scale-100 group-hover:opacity-100'}`} />
+      <header className="entete fixed inset-x-0 top-0 z-50 px-2 pt-[max(0.5rem,env(safe-area-inset-top))] transition-colors duration-300 sm:px-4 sm:pt-3" data-haut={top} data-u={u ?? undefined}>
+        <div className="relative mx-auto flex h-15 max-w-[88rem] items-center gap-0.5 px-3 sm:h-17 sm:gap-1 sm:px-4">
+          <span className={`fond absolute inset-0 -z-10 rounded-[1.35rem] ${u === 'service' ? 'verre-nuit' : 'verre'}`} aria-hidden />
+          <Link href="/" aria-label="Market Home, accueil" className="flex h-11 items-center rounded-xl"><Logo /></Link>
+          <Selecteur key={path} u={u} />
+          <nav aria-label={here ? `Navigation ${here.name}` : 'Principale'} className="hidden min-w-0 items-center xl:flex">
+            {(here?.nav ?? COMMUN).map(([href, label]) => (
+              <Link key={href} href={href} aria-current={path === href ? 'page' : undefined} className="group relative whitespace-nowrap rounded-xl px-3 py-2.5 text-[0.95rem] font-semibold">
+                {label}<span aria-hidden className="absolute inset-x-3 bottom-1 h-0.5 origin-left scale-x-0 rounded-full bg-current transition-transform duration-500 ease-sortie group-hover:scale-x-100 group-aria-[current=page]:scale-x-100" />
               </Link>
             ))}
           </nav>
-          <button onClick={() => setPanel('place')} className="flex min-h-11 min-w-0 items-center gap-1.5 rounded-full px-2.5 text-sm font-semibold transition active:scale-95" aria-label={`Ville : ${place?.label ?? 'à choisir'}`}>
-            <MapPin size={18} className="shrink-0" /><span className="max-w-24 truncate sm:max-w-44">{place?.label ?? 'Ma ville'}</span><ChevronDown size={14} className="hidden shrink-0 sm:block" />
+          <span className="ml-auto" />
+          <button onClick={() => setPanel('place')} className="hidden min-h-11 min-w-0 items-center gap-1.5 rounded-xl px-2.5 text-[0.95rem] font-semibold transition active:scale-95 sm:flex" aria-label={`Ville : ${place?.label ?? 'à choisir'}`}>
+            <MapPin size={18} className="shrink-0" /><span className="max-w-36 truncate">{place?.label ?? 'Ma ville'}</span>
           </button>
-          <button onClick={() => setPanel('search')} className="rond" aria-label="Rechercher"><Search size={21} strokeWidth={1.8} /></button>
-          <Link href={user?.href ?? '/connexion'} aria-label={user ? `Mon compte, ${user.name}` : 'Se connecter'} className="rond !hidden md:!inline-grid">
-            {user ? <span className="grid h-8 w-8 place-items-center rounded-full bg-orange text-sm font-bold text-vert-nuit">{user.name[0]?.toUpperCase()}</span> : <UserRound size={21} strokeWidth={1.8} />}
+          <button onClick={() => setPanel('search')} className="rond" aria-label="Rechercher"><Search size={21} strokeWidth={2} /></button>
+          <Link href={lien} aria-label={user ? `Mon compte, ${user.name}` : 'Se connecter'} className="rond !hidden sm:!inline-grid">
+            {user ? <span className="grid h-8 w-8 place-items-center rounded-[0.7rem] bg-lueur text-sm font-bold text-vert-nuit">{user.name[0]?.toUpperCase()}</span> : <UserRound size={21} strokeWidth={2} />}
           </Link>
-          <span className="hidden md:block"><CartButton /></span>
+          <CartButton />
+          <button onClick={() => setPanel('menu')} className="rond xl:!hidden" aria-label="Ouvrir le menu"><Menu size={23} strokeWidth={2} /></button>
         </div>
       </header>
-      <nav aria-label="Rapide" className="verre fixed inset-x-3 bottom-[max(0.6rem,env(safe-area-inset-bottom))] z-50 grid grid-cols-5 rounded-[1.6rem] px-1 text-vert shadow-haut md:hidden">
-        {([['/', 'Accueil', Home], ['/supermarket', 'Courses', ShoppingBasket], ['/food', 'MarkFood', UtensilsCrossed]] as const).map(([href, label, Icon]) => <Tab key={href} href={href} label={label} Icon={Icon} on={isOn(path, href)} />)}
-        <CartButton tab />
-        <Tab href={user?.href ?? '/connexion'} label="Compte" Icon={UserRound} on={['/compte', '/connexion', '/inscription'].some((p) => isOn(path, p))} />
-      </nav>
+      {u && <Barre u={u} compte={lien} />}
       {panel === 'place' && <PlacePanel cities={cities} place={place} close={() => setPanel(null)} />}
-      {panel === 'search' && <SearchPanel close={() => setPanel(null)} />}
+      {panel === 'search' && <SearchPanel u={u} close={() => setPanel(null)} />}
+      {panel === 'menu' && <MenuPanel key={path} u={u} place={place} user={user} go={setPanel} close={() => setPanel(null)} />}
     </>
   )
 }
-function Tab({ href, label, Icon, on }: { href: string; label: string; Icon: typeof Home; on: boolean }) {
+
+/** Choix de l'univers : trois cartes de verre et leurs objets. */
+function Selecteur({ u }: { u: Univers | null }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const f = (e: Event) => { if (e instanceof KeyboardEvent ? e.key === 'Escape' : !ref.current?.contains(e.target as Node)) setOpen(false) }
+    addEventListener('keydown', f); addEventListener('pointerdown', f)
+    return () => { removeEventListener('keydown', f); removeEventListener('pointerdown', f) }
+  }, [open])
   return (
-    <Link href={href} aria-current={on ? 'page' : undefined} className="relative grid justify-items-center gap-0.5 py-2 text-[0.7rem] font-semibold transition active:scale-90">
-      <span aria-hidden className={`absolute top-0 h-1.5 w-8 rounded-b-full bg-orange transition duration-300 ease-ressort ${on ? '' : 'scale-x-0'}`} />
-      <Icon size={22} strokeWidth={on ? 2.2 : 1.8} />{label}
+    <div ref={ref} className="ml-2 hidden sm:block">
+      <button onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="univers" className="flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-[0.95rem] font-bold shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,currentColor_26%,transparent)] transition active:scale-95">
+        <span className="whitespace-nowrap">{u ? UNIVERS[u].name : 'Univers'}</span><ChevronDown size={16} className={`transition-transform duration-300 ease-ressort ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && (
+        <div id="univers" className="verre absolute left-0 top-[calc(100%+0.6rem)] grid w-full max-w-3xl origin-top grid-cols-3 gap-2.5 rounded-[1.75rem] p-2.5 text-encre" style={{ animation: 'ouvre 0.45s var(--ease-sortie) both' }}>
+          {LISTE.map(([k, x]) => <CarteUnivers key={k} x={x} on={k === u} onClick={() => setOpen(false)} />)}
+        </div>
+      )}
+    </div>
+  )
+}
+function CarteUnivers({ x, on, onClick }: { x: (typeof UNIVERS)[Univers]; on: boolean; onClick?: () => void }) {
+  return (
+    <Link href={x.href} onClick={onClick} aria-current={on ? 'true' : undefined} className="group relative flex min-h-36 flex-col justify-end overflow-hidden rounded-[1.3rem] p-4 text-white transition duration-300 active:scale-[0.97] aria-[current=true]:ring-3 aria-[current=true]:ring-lueur sm:min-h-52" style={{ background: x.ciel }}>
+      <Image src={x.image} alt="" width={x.w} height={x.h} sizes="260px" className="absolute -right-3 top-1/2 h-auto w-44 -translate-y-1/2 transition duration-700 ease-sortie group-hover:-translate-y-[56%] group-hover:rotate-[-4deg] group-hover:scale-108 sm:left-1/2 sm:right-auto sm:top-[38%] sm:w-[88%] sm:-translate-x-1/2" />
+      <b className="relative font-titre text-xl font-semibold tracking-tight [text-shadow:0_2px_12px_rgb(0_0_0/.5)]">{x.name}</b><span className="relative text-sm font-medium [text-shadow:0_1px_8px_rgb(0_0_0/.7)]">{x.short}</span>
+    </Link>
+  )
+}
+
+/** Barre propre à chaque univers. L'accueil et les pages communes n'en ont pas. */
+function Barre({ u, compte }: { u: Univers; compte: string }) {
+  const path = usePathname(), items: [string, string, typeof Store][] = {
+    market: [['/supermarket', 'Produits', LayoutGrid], ['/boutiques', 'Boutiques', Store], ['/supermarket?promo=1', 'Promos', BadgePercent]] as [string, string, typeof Store][],
+    food: [['/food', 'La carte', UtensilsCrossed], ['/food/restaurants', 'Restaurants', Store], ['/food?ouvert=1', 'Ouvert', Clock]] as [string, string, typeof Store][],
+    service: [['/services', 'Prestations', LayoutGrid], ['/services/devis', 'Devis', MessageSquareText], ['/compte/demandes', 'Demandes', FileText]] as [string, string, typeof Store][],
+  }[u]
+  return (
+    <nav aria-label={`Rapide, ${UNIVERS[u].name}`} data-u={u} className={`fixed inset-x-3 bottom-[max(0.6rem,env(safe-area-inset-bottom))] z-50 grid auto-cols-fr grid-flow-col rounded-[1.6rem] px-1 md:hidden ${u === 'service' ? 'verre-nuit' : 'verre text-vert'}`}>
+      {items.map(([h, l, Icon]) => <Tab key={h} href={h} label={l} Icon={Icon} on={h.split('?')[0] === path && !h.includes('?')} />)}
+      {u !== 'service' && <CartButton tab />}
+      <Tab href={compte} label="Compte" Icon={UserRound} on={false} />
+    </nav>
+  )
+}
+function Tab({ href, label, Icon, on }: { href: string; label: string; Icon: typeof Store; on: boolean }) {
+  return (
+    <Link href={href} aria-current={on ? 'page' : undefined} className="group relative grid justify-items-center gap-1 pb-2 pt-2.5 text-[0.75rem] font-semibold transition active:scale-90">
+      <span className={`relative grid h-7 w-12 place-items-center rounded-xl transition duration-400 ease-ressort ${on ? 'bg-(--vif) text-(--vif-encre)' : ''}`}><Icon size={20} strokeWidth={on ? 2.4 : 2} /></span>{label}
     </Link>
   )
 }
@@ -70,12 +123,32 @@ export function Modal({ label, close, children, wide }: { label: string; close: 
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => { ref.current?.showModal() }, [])
   return (
-    <dialog ref={ref} aria-label={label} onClose={close} onClick={(e) => e.target === e.currentTarget && ref.current?.close()}
-      className={`entrer verre m-auto mt-[max(1rem,8dvh)] max-h-[82dvh] w-[calc(100%-1.5rem)] overflow-y-auto overscroll-contain rounded-[1.75rem] p-5 shadow-haut backdrop:bg-vert-nuit/55 backdrop:backdrop-blur-sm sm:p-7 ${wide ? 'max-w-2xl' : 'max-w-lg'}`}>
+    <dialog ref={ref} data-lenis-prevent aria-label={label} onClose={close} onClick={(e) => e.target === e.currentTarget && ref.current?.close()} style={{ animation: 'ouvre 0.5s var(--ease-sortie) both' }}
+      className={`verre m-auto mt-[max(1rem,8dvh)] max-h-[84dvh] w-[calc(100%-1.5rem)] overflow-y-auto overscroll-contain rounded-[2rem] p-5 text-encre backdrop:bg-vert-nuit/60 backdrop:backdrop-blur-md sm:p-7 ${wide ? 'max-w-2xl' : 'max-w-lg'}`}>
       <div className="mb-4 flex items-center justify-between gap-4"><h2 className="text-2xl text-vert">{label}</h2><button onClick={() => ref.current?.close()} aria-label="Fermer" className="rond -mr-2"><X size={22} /></button></div>
       {children}
     </dialog>
   )
+}
+
+function MenuPanel({ u, place, user, go, close }: { u: Univers | null; place: Place; user: { name: string; href: string } | null; go: (p: Panel) => void; close: () => void }) {
+  return (
+    <Modal label="Menu" close={close}>
+      <div className="grid gap-2.5 sm:grid-cols-3">{LISTE.map(([k, x]) => <CarteUnivers key={k} x={x} on={k === u} onClick={close} />)}</div>
+      <nav aria-label="Menu" className="mt-4 grid">
+        {[...(u ? UNIVERS[u].nav : []), ...COMMUN, ['/infos/aide', 'Centre d’aide'] as [string, string]].filter(([h], i, a) => a.findIndex((x) => x[0] === h) === i).map(([h, l]) => (
+          <Link key={h} href={h} onClick={close} className="group flex min-h-13 items-center justify-between border-b border-vert/12 font-titre text-lg font-medium text-vert">{l}<ArrowRight size={18} className="transition-transform duration-300 group-hover:translate-x-1" /></Link>
+        ))}
+      </nav>
+      <div className="mt-5 grid grid-cols-2 gap-2.5">
+        <button onClick={() => go('place')} className="btn btn-trait min-w-0 !px-3"><MapPin size={18} className="sur-place" /><span className="truncate">{place?.label ?? 'Ma ville'}</span></button>
+        <Link href={user?.href ?? '/connexion'} onClick={close} className="btn min-w-0 !px-3"><UserRound size={18} className="sur-place" />{user ? 'Mon compte' : 'Se connecter'}</Link>
+      </div>
+    </Modal>
+  )
+}
+export function PlaceChip({ label, dark }: { label: string | null; dark?: boolean }) {
+  return <button onClick={() => ouvrir('place')} className={`inline-flex min-h-11 items-center gap-2 rounded-2xl px-4 text-[0.95rem] font-semibold transition active:scale-95 ${dark ? 'verre-nuit' : 'verre text-vert'}`}><MapPin size={17} />{label ? `Livré à ${label}` : 'Choisir ma ville'}<ChevronDown size={15} /></button>
 }
 
 function PlacePanel({ cities, place, close }: { cities: City[]; place: Place; close: () => void }) {
@@ -109,7 +182,7 @@ function PlacePanel({ cities, place, close }: { cities: City[]; place: Place; cl
 }
 
 type Hit = { kind: string; name: string; href: string; image: string | null; price: number | null; by: string }
-function SearchPanel({ close }: { close: () => void }) {
+function SearchPanel({ u, close }: { u: Univers | null; close: () => void }) {
   const [q, setQ] = useState('')
   const [hits, setHits] = useState<{ q: string; list: Hit[] } | null>(null)
   const router = useRouter()
@@ -130,15 +203,15 @@ function SearchPanel({ close }: { close: () => void }) {
     <Modal label="Que cherchez-vous ?" close={close} wide>
       <form onSubmit={(e) => { e.preventDefault(); if (term) { router.push(`/recherche?q=${encodeURIComponent(term)}`); close() } }} className="relative">
         <Search size={20} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gris" />
-        <input autoFocus type="search" enterKeyHint="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Attiéké, mangue, poulet braisé…" aria-label="Rechercher un produit, un plat ou un restaurant" className="champ !min-h-14 !rounded-full !pl-12" />
+        <input autoFocus type="search" enterKeyHint="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={u === 'service' ? 'Site, logo, vidéo…' : 'Attiéké, mangue, poulet braisé…'} aria-label="Rechercher un produit, un plat, un restaurant ou un service" className="champ !min-h-14 !rounded-[1.2rem] !pl-12" />
       </form>
       {!show ? (
-        <div className="mt-5 flex flex-wrap gap-2">{['Garba', 'Attiéké', 'Alloco', 'Riz', 'Tomate', 'Mangue', 'Kedjenou'].map((w) => <button key={w} className="puce" onClick={() => setQ(w)}>{w}</button>)}</div>
+        <div className="mt-5 flex flex-wrap gap-2">{(u === 'service' ? ['Site', 'Boutique', 'Application', 'Vidéo'] : ['Garba', 'Attiéké', 'Alloco', 'Riz', 'Tomate', 'Mangue', 'Kedjenou']).map((w) => <button key={w} className="puce" onClick={() => setQ(w)}>{w}</button>)}</div>
       ) : hits.list.length ? (
         <ul className="mt-4 grid gap-1">
           {hits.list.map((h) => (
             <li key={h.href}><Link href={h.href} onClick={close} className="flex items-center gap-3.5 rounded-2xl p-2 transition hover:bg-white active:scale-[0.99]">
-              <span className={`relative h-14 w-14 shrink-0 overflow-hidden ${h.kind === 'Produit' ? 'rounded-xl' : 'rounded-t-full rounded-b-lg'}`}><Photo id={h.image} alt="" sizes="56px" /></span>
+              <span className={`relative h-14 w-14 shrink-0 overflow-hidden ${h.kind === 'Plat' ? 'rounded-full' : 'rounded-2xl'}`}><Photo id={h.image} alt="" sizes="56px" /></span>
               <span className="min-w-0 flex-1"><b className="block truncate">{h.name}</b><span className="text-sm text-gris">{h.kind} · {h.by}</span></span>
               {h.price != null && <span className="prix text-sm">{fcfa(h.price)}</span>}
             </Link></li>

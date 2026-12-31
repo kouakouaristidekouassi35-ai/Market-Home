@@ -77,7 +77,7 @@ export function Checkout({ initial, addresses, cities, me, methods, sandbox }: {
             {lines.map(({ g, mode, fee }) => <div key={g.key} className="contents text-gris"><dt>{mode === 'pickup' ? 'Retrait' : 'Livraison'} {g.vendor}</dt><dd className="prix text-right">{mode ? (fee ? fcfa(fee) : mode === 'pickup' ? 'Gratuit' : 'Offerte') : '–'}</dd></div>)}
             <dt className="mt-2 border-t border-sable pt-4 font-bold">Total</dt><dd className="prix mt-2 border-t border-sable pt-3 text-right text-2xl"><span key={total} className="bat inline-block">{fcfa(total)}</span></dd></dl>
           <div aria-live="assertive">{error && <p className="entrer mt-4 rounded-xl bg-rouge/10 p-3 font-semibold text-rouge">{error}</p>}</div>
-          <button className="btn btn-orange mt-5 w-full" disabled={!!why || busy || quoting} aria-busy={busy} onClick={pay}>{busy ? <LoaderCircle size={18} className="animate-spin" /> : <Lock size={17} className="sur-place" />}{sandbox ? 'Payer en mode test' : `Payer ${fcfa(total)}`}</button>
+          <button className="btn btn-vif mt-5 w-full" disabled={!!why || busy || quoting} aria-busy={busy} onClick={pay}>{busy ? <LoaderCircle size={18} className="animate-spin" /> : <Lock size={17} className="sur-place" />}{sandbox ? 'Payer en mode test' : `Payer ${fcfa(total)}`}</button>
           {why && <p className="mt-3 text-center text-sm font-semibold text-gris">{why}</p>}
           <p className="mt-3 text-center text-sm text-gris">En payant, vous acceptez les <Link href="/infos/conditions-generales" className="underline">conditions de vente</Link>.</p>
         </aside>

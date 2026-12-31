@@ -67,6 +67,29 @@ export async function setQty(itemId: string, qty: number): Promise<CartReply> {
   return { cart: await currentCart() }
 }
 
+// Devis -------------------------------------------------------------------
+const quoteSchema = z.object({
+  service: z.union([z.literal(''), z.uuid()]).optional(),
+  name: z.string().trim().min(2, 'Indiquez votre nom.').max(80),
+  phone: z.string().transform((v, c) => phoneCI(v) ?? (c.addIssue({ code: 'custom', message: 'Numéro ivoirien à 10 chiffres attendu.' }), z.NEVER)),
+  email: z.union([z.literal('').transform(() => null), z.email('Adresse email invalide.')]).optional().transform((v) => v ?? null),
+  budget: z.string().trim().max(80).optional(), deadline: z.string().trim().max(80).optional(),
+  message: z.string().trim().min(20, 'Décrivez votre projet en une ou deux phrases.').max(3000),
+})
+/** Enregistre une demande de devis. Aucun paiement : l'équipe répond, le client suit la réponse dans son compte. */
+export async function requestQuote(_: State, f: FormData): Promise<State> {
+  const p = quoteSchema.safeParse(text(f))
+  if (!p.success) return invalid(p.error, f)
+  if (!(await allow(`devis:${await clientIp()}`, 6, 3600))) return { error: 'Trop de demandes envoyées. Réessayez dans une heure.', values: text(f) }
+  const d = p.data, u = await getUser()
+  return system(async (tx) => {
+    const [s] = d.service ? await tx`select id, name from services where id = ${d.service} and is_active` : []
+    if (d.service && !s) return { error: 'Cette prestation n’est plus proposée.', values: text(f) }
+    const [r] = await tx`insert into service_requests ${tx({ service_id: s?.id ?? null, service_name: s?.name ?? null, user_id: u?.id ?? null, name: d.name, phone: d.phone, email: d.email, budget: d.budget || null, deadline: d.deadline || null, message: d.message })} returning number`
+    return { ok: `Demande n° ${r.number} enregistrée. ${u ? 'Suivez la réponse dans votre compte, rubrique Devis.' : 'Notre équipe vous répondra au numéro indiqué.'}` }
+  })
+}
+
 // Compte ------------------------------------------------------------------
 const password = z.string().min(8, 'Au moins 8 caractères.').max(200)
 const signupSchema = z.object({

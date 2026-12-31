@@ -24,7 +24,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       <H1 action={<nav aria-label="Période" className="flex gap-1.5">{RANGES.map((r) => <Link key={r} href={`?jours=${r}`} className="puce" aria-current={r === days}>{r} jours</Link>)}</nav>}>Tableau de bord</H1>
       {sb && <p className="etiquette mb-4 bg-orange/40">Chiffres issus de commandes de test</p>}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
-        {money && <><Stat label="Ventes, hors livraison" value={fcfa(s.sales)} /><Stat label="Supermarket" value={fcfa(s.market)} /><Stat label="MarkFood" value={fcfa(s.food)} /><Stat label="Commissions" value={fcfa(s.commissions)} /></>}
+        {money && <><Stat label="Ventes, hors livraison" value={fcfa(s.sales)} /><Stat label="Market Place" value={fcfa(s.market)} /><Stat label="Mark Food" value={fcfa(s.food)} /><Stat label="Commissions" value={fcfa(s.commissions)} /></>}
         <Stat label="Commandes payées" value={s.orders} href="/admin/commandes" /><Stat label="Transactions réussies" value={s.tx} /><Stat label="Livraisons" value={s.delivered} sub={`${s.delivering} en route`} /><Stat label="Clients actifs" value={s.clients} /><Stat label="Partenaires validés" value={s.partners} />
       </div>
       {money && <section className="surface mt-6 p-5 sm:p-7"><h2 className="mb-4 text-xl text-vert">Ventes par jour</h2><Sales days={series} /></section>}

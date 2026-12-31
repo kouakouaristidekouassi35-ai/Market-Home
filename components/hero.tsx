@@ -1,106 +1,121 @@
 'use client'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
+import Image from 'next/image'
 import Link from 'next/link'
-import { useScroll, useTransform } from 'motion/react'
-import * as m from 'motion/react-m'
 import { ArrowRight } from 'lucide-react'
 import { fcfa } from '@/lib/format'
+import { UNIVERS } from '@/lib/univers'
 import { Titre } from './ui/bits'
 import { Photo } from './ui/photo'
 
-export type Shot = { id: string | null; name: string; price: number; href: string }
-type World = { key: 'market' | 'food'; href: string; name: string; title: string; text: string; cta: string; shots: Shot[] }
+export type Shot = { id: string | null; name: string; price: number | null; href: string }
+const { market, food, service } = UNIVERS
+const CIEL = ['radial-gradient(85% 75% at 72% 42%, #1c8259 0%, #0c4631 42%, #051c13 100%)', market.ciel, food.ciel, service.ciel]
+const RENDUS = [['/scene/ensemble.webp', 1000, 692], ['/scene/market.webp', market.w, market.h], ['/scene/food.webp', food.w, food.h], ['/scene/service.webp', service.w, service.h]] as const
 
-/** Le hero est le logo : deux arches ouvrent sur les deux univers, posées sur le sac qui contient toute la page. */
-export function Hero({ market, food }: { market: Shot[]; food: Shot[] }) {
+/** Une scène fixe, quatre temps : l'ensemble, puis chaque univers vient au premier plan pendant le défilement.
+ *  Les images rendues d'avance s'affichent tout de suite ; la 3D en direct les remplace si l'appareil le permet. */
+export function Hero({ shots }: { shots: Record<'market' | 'food' | 'service', Shot[]> }) {
   const ref = useRef<HTMLElement>(null)
-  const [hot, setHot] = useState<World['key'] | null>(null)
-  const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end start'] })
-  const titleY = useTransform(scrollYProgress, [0, 1], [0, 140])
-  const photoY = useTransform(scrollYProgress, [0, 1], ['0%', '14%'])
-  const worlds: World[] = [
-    { key: 'market', href: '/supermarket', name: 'Market Supermarket', title: 'Vos courses, autrement.', text: 'Retrouvez tous vos produits essentiels dans un supermarché pensé pour vous.', cta: 'Explorer le Supermarket', shots: market },
-    { key: 'food', href: '/food', name: 'MarkFood', title: 'Les saveurs qui vous ressemblent.', text: 'Retrouvez vos plats préférés et découvrez de nouvelles saveurs.', cta: 'Découvrir MarkFood', shots: food },
-  ]
+  useEffect(() => {
+    const el = ref.current!, etape = () => Math.min(3, Math.max(0, -el.getBoundingClientRect().top / (el.offsetHeight / 4)))
+    const suivre = () => { const e = String(Math.round(etape())); if (el.dataset.e !== e) el.dataset.e = e }
+    suivre(); addEventListener('scroll', suivre, { passive: true })
+    const nav = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } }
+    const calme = matchMedia('(prefers-reduced-motion: reduce)').matches
+    let force = false; try { force = localStorage.getItem('mh_3d') === '1' } catch { /* stockage fermé */ }
+    let fini = false, nettoyer = () => {}
+    const fin = () => { fini = true; removeEventListener('scroll', suivre); nettoyer() }
+    if (calme) return fin
+    const lancer = async () => {
+      const [{ gsap }, { ScrollTrigger }] = await Promise.all([import('gsap'), import('gsap/ScrollTrigger')])
+      if (fini) return
+      gsap.registerPlugin(ScrollTrigger)
+      const ctx = gsap.context(() => {
+        for (const [i, p] of gsap.utils.toArray<HTMLElement>('[data-temps]').entries()) {
+          const carte = p.querySelector('[data-carte]')
+          if (i) gsap.fromTo(carte, { yPercent: 26, rotateX: -16, opacity: 0, transformPerspective: 1100 }, { yPercent: 0, rotateX: 0, opacity: 1, ease: 'power2.out', scrollTrigger: { trigger: p, start: 'top 78%', end: 'top 18%', scrub: 0.5 } })
+          if (i < 3) gsap.fromTo(carte, { y: 0, autoAlpha: 1 }, { y: -70, autoAlpha: 0, immediateRender: false, ease: 'power1.in', scrollTrigger: { trigger: p, start: 'bottom 72%', end: 'bottom 34%', scrub: 0.5 } })
+          if (i) gsap.from(p.querySelectorAll('[data-puce]'), { x: 60, rotate: 8, opacity: 0, stagger: 0.15, ease: 'power2.out', scrollTrigger: { trigger: p, start: 'top 45%', end: 'top 5%', scrub: 0.6 } })
+        }
+      }, el)
+      // Défilement adouci à la souris seulement : au doigt, celui du téléphone est déjà le meilleur
+      let lenis: { raf: (t: number) => void; on: (e: 'scroll', f: () => void) => void; destroy: () => void } | null = null
+      const tic = (t: number) => lenis?.raf(t * 1000)
+      if (matchMedia('(pointer: fine)').matches) { const { default: Lenis } = await import('lenis'); if (!fini) { lenis = new Lenis({ lerp: 0.12 }); lenis.on('scroll', ScrollTrigger.update); gsap.ticker.add(tic); gsap.ticker.lagSmoothing(0) } }
+      nettoyer = () => { ctx.revert(); gsap.ticker.remove(tic); lenis?.destroy() }
+      if (fini) return nettoyer()
+      const faible = nav.connection?.saveData || (nav.deviceMemory ?? 8) < 3 || (nav.hardwareConcurrency ?? 8) < 4
+      if (faible && !force) return
+      const canvas = el.querySelector('canvas')!
+      const essai = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: !force })
+      if (!essai) return
+      essai.getExtension('WEBGL_lose_context')?.loseContext()
+      try {
+        const { creer } = await import('@/lib/scene/scene')
+        if (fini) return
+        const s = creer(canvas, { mobile: innerWidth < 900 })
+        el.dataset.prete = ''
+        const avance = () => s.aller(etape()), regard = (e: PointerEvent) => { if (e.pointerType === 'mouse') s.regard(e.clientX / innerWidth - 0.5, e.clientY / innerHeight - 0.5) }
+        let vu = true
+        const jouer = () => s.jouer(vu && !document.hidden), io = new IntersectionObserver(([x]) => { vu = x.isIntersecting; jouer() }), ro = new ResizeObserver(() => s.taille())
+        avance(); io.observe(el); ro.observe(canvas)
+        addEventListener('scroll', avance, { passive: true }); addEventListener('pointermove', regard, { passive: true }); document.addEventListener('visibilitychange', jouer)
+        canvas.addEventListener('webglcontextlost', () => { delete el.dataset.prete; s.jouer(false) })
+        const avant = nettoyer
+        nettoyer = () => { avant(); io.disconnect(); ro.disconnect(); removeEventListener('scroll', avance); removeEventListener('pointermove', regard); document.removeEventListener('visibilitychange', jouer); s.fin() }
+      } catch { delete el.dataset.prete /* les images restent en place */ }
+    }
+    const oisif = 'requestIdleCallback' in window // absent de Safari
+    const id = oisif ? requestIdleCallback(lancer, { timeout: 1500 }) : setTimeout(lancer, 400) as unknown as number
+    return () => { if (oisif) cancelIdleCallback(id); else clearTimeout(id); fin() }
+  }, [])
   return (
-    <section ref={ref} data-ton="nuit" className="relative isolate overflow-hidden bg-vert text-creme">
-      {/* La couleur glisse vers la braise ou vers la feuille selon l'univers regardé */}
-      <div aria-hidden className="absolute inset-0 -z-20 transition-opacity duration-700" style={{ opacity: hot === 'food' ? 1 : 0, background: 'radial-gradient(70% 90% at 82% 70%, #7a4a14 0%, #2b2c17 45%, #0b2a1d 100%)' }} />
-      <div aria-hidden className="absolute inset-0 -z-20 transition-opacity duration-700" style={{ opacity: hot === 'market' ? 1 : 0, background: 'radial-gradient(70% 90% at 45% 70%, #2f7a53 0%, #1c573b 45%, #123d2b 100%)' }} />
-      <Fils />
-      <div className="page grid gap-x-10 pt-24 sm:pt-28 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:pt-32">
-        <m.div style={{ y: titleY }} className="relative z-10 lg:pb-16 lg:pt-10">
-          <Titre className="text-[clamp(2.35rem,10.2vw,3.6rem)] !leading-[1.02] lg:text-[clamp(3rem,4.7vw,5rem)]" delay={120}>Tout ce dont vous avez envie, au même endroit.</Titre>
-          <p className="entrer mt-5 max-w-md text-base text-creme/85 sm:text-lg" style={{ '--d': '700ms' } as React.CSSProperties}>Vos courses du quotidien et vos repas préférés, accessibles en quelques clics partout en Côte d’Ivoire.</p>
-        </m.div>
-        {/* Les deux anses */}
-        <div className="relative mt-8 flex h-[15.5rem] items-end sm:h-[22rem] lg:mt-0 lg:h-[min(33rem,64vh)]" onMouseLeave={() => setHot(null)}>
-          {worlds.map((w, i) => (
-            <Link key={w.key} href={w.href} aria-label={w.cta} onMouseEnter={() => setHot(w.key)} onFocus={() => setHot(w.key)} onBlur={() => setHot(null)} data-univers={w.key}
-              className="arche-monte group relative h-full rounded-t-full bg-creme px-[clamp(0.6rem,2.4vw,1.6rem)] pt-[clamp(0.6rem,2.4vw,1.6rem)] transition-[flex-grow] duration-700 ease-sortie focus-visible:outline-offset-[-10px]"
-              style={{ flexGrow: hot === w.key ? 1.3 : 1, flexBasis: 0, '--d': `${280 + i * 160}ms`, marginLeft: i ? 'calc(clamp(0.6rem, 2.4vw, 1.6rem) * -1)' : 0 } as React.CSSProperties}>
-              <span className="relative block h-full overflow-hidden rounded-t-full bg-vert-2">
-                <m.span style={{ y: photoY }} className="absolute inset-x-0 -top-[4%] bottom-0"><Reel shots={w.shots} offset={i * 2100} /></m.span>
-                <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-vert-nuit/70 via-transparent to-transparent" />
-                <span className="absolute inset-x-0 bottom-4 text-center font-titre text-[clamp(0.95rem,2.3vw,1.7rem)] font-semibold leading-tight tracking-[-0.03em] transition-transform duration-500 ease-sortie group-hover:-translate-y-1 sm:bottom-6">{w.key === 'market' ? <><span className="hidden sm:inline">Market </span>Supermarket</> : 'MarkFood'}</span>
-              </span>
-            </Link>
-          ))}
-          <Chip shot={market[0]} className="-left-5 top-[18%] hidden xl:flex" delay={1200} />
-          <Chip shot={food[0]} className="-right-4 bottom-[22%] hidden md:flex" delay={1450} />
-        </div>
+    <section ref={ref} data-ton="nuit" data-e="0" className="scene">
+      <div className="scene-fond" aria-hidden>
+        {CIEL.map((b, i) => <div key={i} className="ciel" style={{ background: b }}>{i === 3 && <span className="trame absolute inset-0" />}</div>)}
+        {RENDUS.map(([src, w, h], i) => <Image key={src} src={src} alt="" width={w} height={h} preload={!i} loading={i ? 'lazy' : undefined} sizes="(min-width: 900px) 52vw, 92vw" className="scene-image left-[4%] top-[13%] h-auto max-h-[43vh] w-[92%] object-contain min-[900px]:left-auto min-[900px]:right-[2%] min-[900px]:top-[16%] min-[900px]:max-h-[70vh] min-[900px]:w-[50%]" />)}
+        <canvas />
       </div>
-      {/* Le sac : il se prolonge dans toute la page */}
-      <div className="relative z-10 mx-auto w-full max-w-[90rem] px-2 sm:px-4">
-        <div className="page rounded-t-[2rem] bg-creme pb-10 pt-7 text-encre sm:rounded-t-[3rem] lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-10 lg:pb-14 lg:pt-10">
-          <p className="hidden font-titre text-2xl font-semibold leading-snug tracking-[-0.03em] text-vert lg:block">Achetez.<br />Savourez.<br />Vivez l’expérience.</p>
-          <div className="grid gap-7 sm:grid-cols-2 sm:gap-8">
-            {worlds.map((w, i) => (
-              <div key={w.key} className="entrer" style={{ '--d': `${800 + i * 130}ms` } as React.CSSProperties} onMouseEnter={() => setHot(w.key)} onMouseLeave={() => setHot(null)}>
-                <h2 className="text-2xl text-vert lg:text-[1.7rem]">{w.title}</h2>
-                <p className="mb-4 mt-1.5 text-gris">{w.text}</p>
-                <Link href={w.href} className={`btn ${w.key === 'food' ? 'btn-orange' : ''}`}>{w.cta} <ArrowRight size={18} /></Link>
-              </div>
-            ))}
+      <div className="scene-textes">
+        <div data-temps className="page flex min-h-svh flex-col justify-end pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-24 min-[900px]:justify-center min-[900px]:pb-10">
+          <div data-carte className="min-[900px]:max-w-[46%]">
+            <Titre className="text-[clamp(2.3rem,10.4vw,3.4rem)] min-[900px]:text-[clamp(3.2rem,5.6vw,6.2rem)]" delay={150}>Tout ce dont vous avez envie, au même endroit.</Titre>
+            <p className="entrer mt-4 max-w-lg text-[1.02rem] text-white/88 sm:text-xl" style={{ '--d': '750ms' } as React.CSSProperties}>Boutiques, repas et services numériques, partout en Côte d’Ivoire.</p>
+            <ul className="mt-5 grid grid-cols-3 gap-2 sm:mt-8 sm:gap-3">
+              {([['market', market], ['food', food], ['service', service]] as const).map(([k, x], i) => (
+                <li key={k} className="entrer" style={{ '--d': `${900 + i * 110}ms` } as React.CSSProperties}>
+                  <Link href={x.href} data-univers={k} className="verre-nuit relief group flex h-full flex-col items-center rounded-[1.35rem] px-1.5 pb-3 pt-2 text-center sm:items-start sm:px-4 sm:pb-4 sm:text-left">
+                    <span className="reflet" /><span className="plan-3 -mt-5 block h-16 sm:-mt-9 sm:h-24"><Image src={x.image} alt="" width={x.w} height={x.h} sizes="140px" className="h-full w-auto object-contain transition duration-500 ease-ressort group-hover:-translate-y-1.5 group-hover:scale-110" /></span>
+                    <b className="plan-1 mt-1.5 font-titre text-[0.98rem] font-semibold leading-tight tracking-tight sm:text-xl">{x.name}</b><span className="mt-0.5 hidden text-sm text-white/80 sm:block">{x.short}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
+        <Temps x={market} titre={market.baseline} texte="Des vendeurs choisis, des produits du quotidien et des trouvailles ivoiriennes, réunis dans un seul panier." cta="Explorer Market Place" shots={shots.market} />
+        <Temps x={food} u="food" titre={food.baseline} texte="Garba, kedjenou, braisés ou envies d’ailleurs : choisissez une table, le livreur s’occupe du reste." cta="Découvrir Mark Food" shots={shots.food} />
+        <Temps x={service} u="service" titre={service.baseline} texte="Site, boutique en ligne, identité, vidéo : décrivez votre projet, vous recevez une réponse et un devis." cta="Découvrir Service" shots={shots.service} />
       </div>
     </section>
   )
 }
-
-function Reel({ shots, offset }: { shots: Shot[]; offset: number }) {
-  const [i, setI] = useState(0)
-  const [ready, setReady] = useState(false)
-  useEffect(() => {
-    if (shots.length < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    let t: ReturnType<typeof setInterval>
-    const s = setTimeout(() => { setReady(true); t = setInterval(() => { if (!document.hidden) setI((n) => (n + 1) % shots.length) }, 5200) }, 2500 + offset)
-    return () => { clearTimeout(s); clearInterval(t) }
-  }, [shots.length, offset])
-  return shots.map((s, n) => (n === 0 || ready) && (
-    <span key={n} className="absolute inset-0 transition-[opacity,scale] duration-[1600ms] ease-sortie" style={{ opacity: n === i ? 1 : 0, scale: n === i ? '1' : '1.12' }}>
-      <Photo id={s.id} alt={n === i ? s.name : ''} sizes="(min-width: 1024px) 30vw, 48vw" priority={n === 0} />
-    </span>
-  ))
-}
-function Chip({ shot, className, delay }: { shot?: Shot; className: string; delay: number }) {
-  if (!shot) return null
+function Temps({ x, u, titre, texte, cta, shots }: { x: (typeof UNIVERS)['market']; u?: 'food' | 'service'; titre: string; texte: string; cta: string; shots: Shot[] }) {
   return (
-    <span className={`absolute z-20 ${className}`}><span className="entrer block" style={{ '--d': `${delay}ms` } as React.CSSProperties}><span className="flotte block">
-      <Link href={shot.href} className="verre-nuit flex items-center gap-3 rounded-full py-2 pl-2 pr-5 text-sm transition-transform duration-300 ease-ressort hover:scale-105 active:scale-95">
-        <span className="relative h-10 w-10 overflow-hidden rounded-full"><Photo id={shot.id} alt="" sizes="40px" /></span>
-        <span className="leading-tight"><b className="block">{shot.name}</b><span className="prix text-orange">{fcfa(shot.price)}</span></span>
-      </Link></span></span></span>
-  )
-}
-/** Fils de tissage qui se tendent derrière le titre. */
-function Fils() {
-  return (
-    <svg aria-hidden viewBox="0 0 1200 700" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 -z-10 h-full w-full text-creme opacity-[0.13]" fill="none" stroke="currentColor" strokeWidth="1.500">
-      {Array.from({ length: 9 }, (_, i) => (
-        <m.path key={i} d={`M-40 ${120 + i * 26}C240 ${20 + i * 34} 420 ${380 + i * 10} 700 ${230 + i * 22}S1100 ${60 + i * 40} 1260 ${200 + i * 30}`} initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 2.4, delay: 0.2 + i * 0.07, ease: [0.16, 1, 0.3, 1] }} />
-      ))}
-    </svg>
+    <div data-temps data-u={u} className="page flex min-h-svh flex-col justify-end pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-24 min-[900px]:justify-center">
+      <div data-carte className="verre-nuit rounded-[2rem] p-5 sm:p-8 min-[900px]:max-w-[45%] min-[900px]:p-10">
+        <p className="font-titre text-lg font-semibold tracking-tight text-(--vif)">{x.name}</p>
+        <h2 className="mt-1.5 text-[clamp(2rem,8.4vw,2.9rem)] min-[900px]:text-[clamp(2.6rem,4.1vw,4.4rem)]">{titre}</h2>
+        <p className="mt-3 max-w-md text-white/85 sm:text-lg">{texte}</p>
+        <Link href={x.href} className="btn btn-vif mt-5 sm:mt-7">{cta} <ArrowRight size={19} /></Link>
+        {shots.length > 0 && <ul className="mt-5 grid grid-cols-2 gap-2 sm:mt-7">{shots.slice(0, 2).map((s) => (
+          <li key={s.href} data-puce><Link href={s.href} className="flex items-center gap-2.5 rounded-2xl bg-white/10 p-1.5 pr-3 transition duration-300 hover:bg-white/20 active:scale-95">
+            {s.id && <span className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl"><Photo id={s.id} alt="" sizes="48px" /></span>}
+            <span className={`min-w-0 text-sm leading-tight ${s.id ? '' : 'px-2 py-2'}`}><b className="line-clamp-2">{s.name}</b>{s.price != null && <span className="prix text-(--vif)">{fcfa(s.price)}</span>}</span>
+          </Link></li>
+        ))}</ul>}
+      </div>
+    </div>
   )
 }
