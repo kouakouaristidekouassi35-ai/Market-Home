@@ -148,8 +148,13 @@ function MenuPanel({ u, place, user, go, close }: { u: Univers | null; place: Pl
   )
 }
 /** Le champ de l'accueil ouvre la recherche complète. */
+/** Quelques exemples défilent une fois, puis le champ se pose sur la question. */
 export function ChercherChamp({ className = '' }: { className?: string }) {
-  return <button onClick={() => ouvrir('search')} className={`champ flex !min-h-14 items-center gap-3 !rounded-2xl text-left text-gris transition hover:border-vert-2 ${className}`}><Search size={21} className="shrink-0 text-vert" />Que cherchez-vous ?</button>
+  return (
+    <button onClick={() => ouvrir('search')} aria-label="Rechercher un produit, un plat ou un service" className={`chercher ${className}`}><Search size={21} className="shrink-0 text-vert" />
+      <span className="defiler" aria-hidden><span>{['Des mangues', 'Un alloco', 'Un site internet', 'Produit, plat ou service'].map((t) => <span key={t}>{t}</span>)}</span></span>
+    </button>
+  )
 }
 export function PlaceChip({ label, dark }: { label: string | null; dark?: boolean }) {
   return <button onClick={() => ouvrir('place')} className={`inline-flex min-h-11 items-center gap-2 rounded-2xl px-4 text-[0.95rem] font-semibold transition active:scale-95 ${dark ? 'verre-nuit' : 'verre text-vert'}`}><MapPin size={17} />{label ? `Livré à ${label}` : 'Choisir ma ville'}<ChevronDown size={15} /></button>

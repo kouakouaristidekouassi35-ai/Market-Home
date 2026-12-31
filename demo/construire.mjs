@@ -37,7 +37,7 @@ async function une(p, path) {
   pages[path] = { t: d.t, h: ecrit(d.h), r: ecrit(d.r), m: ecrit(d.m), f: ecrit(d.f), v: etats.map(ecrit), nom: d.nom, image: d.image && image(decodeURIComponent(d.image)), prix: d.prix }
 }
 const noms = {}
-function image(u) { if (!images.has(u)) images.set(u, `img/${u.startsWith('/scene/') ? u.slice(7) : u.startsWith('/accueil/') ? `accueil-${u.slice(9)}` : `${u.split('/').pop().slice(0, 13)}.webp`}`); return images.get(u) }
+function image(u) { if (!images.has(u)) images.set(u, `img/${u.startsWith('/scene/') ? u.slice(7) : u.startsWith('/accueil/') ? `accueil-${u.slice(9)}` : u.startsWith('/detoure/') ? `detoure-${u.slice(9)}` : `${u.split('/').pop().slice(0, 13)}.webp`}`); return images.get(u) }
 await Promise.all([1, 2, 3, 4].map(async () => {
   const p = await ctx.newPage()
   for (;;) { const x = file.shift(); if (!x) { if (!encours) return; await p.waitForTimeout(60); continue } encours++; try { await une(p, x) } finally { encours-- } }
@@ -45,7 +45,7 @@ await Promise.all([1, 2, 3, 4].map(async () => {
 await b.close()
 
 for (const [u, f] of images) {
-  const r = await fetch(`${U}/_next/image?url=${encodeURIComponent(u)}&w=${/^\/(scene|accueil)\//.test(u) ? 1080 : 640}&q=75`, { headers: { accept: 'image/webp' } })
+  const r = await fetch(`${U}/_next/image?url=${encodeURIComponent(u)}&w=${/^\/(scene|accueil|detoure\/sort-)/.test(u) ? 1080 : 640}&q=75`, { headers: { accept: 'image/webp' } })
   if (!r.ok) throw new Error(`${u} ${r.status}`)
   writeFileSync(join(OUT, f), Buffer.from(await r.arrayBuffer()))
 }

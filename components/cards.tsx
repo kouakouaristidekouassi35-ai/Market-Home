@@ -1,5 +1,6 @@
 'use client'
 import { ViewTransition, useState, useTransition } from 'react'
+import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ArrowUpRight, Check, Heart, LoaderCircle, Plus, SlidersHorizontal } from 'lucide-react'
@@ -26,11 +27,11 @@ export function Fav({ kind, id, on, className = '' }: { kind: 'product' | 'meal'
   )
 }
 
-export function AddButton({ variantId, mealId, label, disabled }: { variantId?: string; mealId?: string; label: string; disabled?: boolean }) {
+export function AddButton({ variantId, mealId, label, disabled, large }: { variantId?: string; mealId?: string; label: string; disabled?: boolean; large?: boolean }) {
   const { add } = useCart()
   const [state, setState] = useState<'idle' | 'busy' | 'ok'>('idle')
   return (
-    <button type="button" disabled={disabled || state === 'busy'} aria-label={label} data-ajout data-ok={state === 'ok'} className="plus"
+    <button type="button" disabled={disabled || state === 'busy'} aria-label={label} data-ajout data-ok={state === 'ok'} className={large ? 'ajout' : 'plus'}
       onClick={async (e) => {
         const el = e.currentTarget
         setState('busy')
@@ -38,7 +39,8 @@ export function AddButton({ variantId, mealId, label, disabled }: { variantId?: 
         setState(ok ? 'ok' : 'idle')
         if (ok) setTimeout(() => setState('idle'), 1400)
       }}>
-      {state === 'busy' ? <LoaderCircle size={21} className="animate-spin" /> : state === 'ok' ? <Check size={22} strokeWidth={2.6} className="bat" /> : <Plus size={22} strokeWidth={2.4} />}
+      {state === 'busy' ? <LoaderCircle size={21} className="animate-spin" /> : state === 'ok' ? <Check size={22} strokeWidth={2.6} className="bat" /> : <Plus size={large ? 18 : 22} strokeWidth={2.4} />}
+      {large && (state === 'ok' ? 'Ajouté' : 'Ajouter')}
     </button>
   )
 }
@@ -148,17 +150,19 @@ export function ServiceCard({ s }: { s: Service }) {
     </article>
   )
 }
-/** Accueil : la photo, le nom, le prix. Rien d'autre. */
-export function ArticleSimple({ href, nom, photo, detail, prix, des, choix, demo, off, variantId, mealId }: { href: string; nom: string; photo: string | null; detail: string; prix: { price: number; base_price: number; percent: number | null }; des?: boolean; choix: boolean; demo: boolean; off: boolean; variantId?: string; mealId?: string }) {
+/** Accueil : le produit détouré posé sur du blanc, le prix, un bouton. */
+export function ArticleSimple({ href, nom, photo, coupe, detail, prix, des, choix, demo, off, variantId, mealId, i = 0 }: { href: string; nom: string; photo: string | null; coupe?: string; detail: string; prix: { price: number; base_price: number; percent: number | null }; des?: boolean; choix: boolean; demo: boolean; off: boolean; variantId?: string; mealId?: string; i?: number }) {
   return (
-    <article data-envol className="group relative flex min-w-0 flex-col">
-      <Link href={href} tabIndex={-1} aria-hidden data-photo className="relative block aspect-square overflow-hidden rounded-[1.4rem] bg-creme"><Photo id={photo} alt="" sizes="(min-width: 1024px) 22vw, 46vw" className={`transition duration-700 ease-sortie group-hover:scale-104 ${off ? 'grayscale-75' : ''}`} /></Link>
-      <h3 className="mt-3 text-[1.08rem] sm:text-xl"><Link href={href} className="after:absolute after:inset-0 after:content-['']">{nom}</Link></h3>
-      <p className="mt-0.5 text-sm text-gris">{demo ? `Démo · ${detail}` : detail}</p>
-      <div className="mt-auto flex items-end justify-between gap-1 pt-2">
-        <Prix price={prix.price} base={prix.base_price} percent={prix.percent} prefix={des ? 'dès' : undefined} size="text-[1.08rem] sm:text-xl" />
-        <span className="sobre relative z-10">{choix ? <Link href={href} aria-label={`Choisir, ${nom}`} className="plus"><SlidersHorizontal size={19} /></Link> : <AddButton variantId={variantId} mealId={mealId} label={`Ajouter ${nom} au panier`} disabled={off} />}</span>
-      </div>
+    <article data-envol data-u={mealId ? 'food' : 'market'} className="article surgir group" style={{ '--i': i } as React.CSSProperties}>
+      <Link href={href} tabIndex={-1} aria-hidden data-photo className={`relative block aspect-square ${off ? 'grayscale-75' : ''}`}>
+        {coupe ? <span className="pose"><Image src={`/detoure/${coupe}.webp`} alt="" width={560} height={560} sizes="(min-width: 1024px) 15vw, 40vw" className="h-full w-full object-contain" /></span>
+          : <span className="absolute inset-0 overflow-hidden rounded-2xl"><Photo id={photo} alt="" sizes="(min-width: 1024px) 15vw, 40vw" /></span>}
+      </Link>
+      {prix.percent != null && <span className="absolute left-2.5 top-2.5"><Promo percent={prix.percent} /></span>}
+      <h3 className="mt-2 line-clamp-2 min-h-[2.5em] px-1 text-base leading-tight"><Link href={href} className="after:absolute after:inset-0 after:content-['']">{nom}</Link></h3>
+      <p className="truncate px-1 text-sm text-gris">{demo ? `Démo · ${detail}` : detail}</p>
+      <div className="mb-3 mt-1 px-1"><Prix price={prix.price} base={prix.base_price} percent={prix.percent} prefix={des ? 'dès' : undefined} size="text-[1.1rem]" /></div>
+      <span className="relative z-10 mt-auto">{choix ? <Link href={href} aria-label={`Choisir, ${nom}`} className="ajout ajout-clair">Choisir</Link> : <AddButton large variantId={variantId} mealId={mealId} label={`Ajouter ${nom} au panier`} disabled={off} />}</span>
     </article>
   )
 }

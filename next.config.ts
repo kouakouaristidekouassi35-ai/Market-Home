@@ -19,7 +19,7 @@ const config: NextConfig = {
   serverExternalPackages: ['sharp', 'postgres'],
   experimental: { serverActions: { bodySizeLimit: '9mb' } },
   images: {
-    localPatterns: [{ pathname: '/media/**' }, { pathname: '/scene/**' }, { pathname: '/accueil/**' }],
+    localPatterns: [{ pathname: '/media/**' }, { pathname: '/scene/**' }, { pathname: '/accueil/**' }, { pathname: '/detoure/**' }],
     formats: ['image/avif', 'image/webp'],
     qualities: [60, 75],
     minimumCacheTTL: 2678400,

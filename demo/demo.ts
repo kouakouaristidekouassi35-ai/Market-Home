@@ -22,6 +22,7 @@ const univers = (n: string): Univers | null => (/^(supermarket|boutiques)/.test(
 // Pages ---------------------------------------------------------------------
 function brancher() {
   haut(); compteur()
+  setTimeout(() => vue.querySelectorAll<HTMLImageElement>('[role=tabpanel] img[loading=lazy]').forEach((i) => { i.loading = 'eager' }), 800)
 }
 function haut() { vue.querySelector('.entete')?.setAttribute('data-haut', String(scrollY < 24)) }
 type Lot = Record<string, { m: string; v: string[] }>
@@ -118,6 +119,12 @@ document.addEventListener('click', (ev) => {
   if (a?.dataset.ancre !== undefined && (a.getAttribute('href') === '#' || a.getAttribute('href') === `#${courante}`)) { ev.preventDefault(); document.getElementById(a.dataset.ancre)?.scrollIntoView({ behavior: calme.matches ? 'auto' : 'smooth' }); return }
   if (a) { if (a.getAttribute('href') === `#${courante}`) { fermer(); document.getElementById('univers')?.remove() } return }
   const b = t.closest('button'); if (!b) return void document.getElementById('univers')?.remove()
+  if (b.role === 'tab') {
+    const l = b.parentElement!, tous = [...l.children] as HTMLElement[], n = tous.indexOf(b), avant = tous.findIndex((x) => x.ariaSelected === 'true')
+    l.style.setProperty('--n', String(n)); (l.nextElementSibling as HTMLElement).style.setProperty('--sens', n > avant ? '1' : '-1')
+    tous.forEach((x, i) => { x.ariaSelected = String(i === n); x.tabIndex = i === n ? 0 : -1; document.getElementById(x.getAttribute('aria-controls')!)!.hidden = i !== n })
+    return
+  }
   const nomB = b.getAttribute('aria-label') ?? ''
   if (b.dataset.pas) { const [i, d] = b.dataset.pas.split(',').map(Number); panier[i].qty += d; if (panier[i].qty < 1) panier.splice(i, 1); compteur(); return voirPanier() }
   if (b.getAttribute('aria-controls') === 'univers') { const o = document.getElementById('univers'); if (o) return o.remove(); b.insertAdjacentHTML('afterend', `<div id="univers" class="verre absolute left-0 top-[calc(100%+0.6rem)] w-full max-w-3xl origin-top rounded-[1.75rem] p-2.5 text-encre" style="animation:ouvre .45s var(--ease-sortie) both">${carteUnivers()}</div>`); return }
@@ -126,7 +133,7 @@ document.addEventListener('click', (ev) => {
   if (nomB.startsWith('Panier')) return voirPanier()
   if (nomB === 'Retirer un' || nomB === 'Ajouter un') { const s = b.parentElement!.querySelector('[aria-live]')!, n = Math.max(1, nombre(s.textContent) + (nomB === 'Ajouter un' ? 1 : -1)); s.innerHTML = `<span class="bat inline-block">${n}</span>`; b.parentElement!.querySelector('button')!.disabled = n < 2; return totalFiche() }
   if (b.hasAttribute('data-ajout')) {
-    const c = b.closest('article')!, food = c.dataset.u === 'food', l = c.querySelector('h3 a')!, p = l.getAttribute('href')!.slice(1), prix = [...c.querySelectorAll('.prix')].map((x) => nombre(x.textContent)).filter(Boolean)
+    const c = b.closest('article')!, food = c.dataset.u === 'food', l = c.querySelector('h3 a')!, p = l.getAttribute('href')!.slice(1), prix = [...c.querySelectorAll('.prix:not(.etiquette)')].map((x) => nombre(x.textContent)).filter(Boolean)
     b.dataset.ok = 'true'; const avant = b.innerHTML; b.innerHTML = COCHE; setTimeout(() => { b.dataset.ok = 'false'; b.innerHTML = avant }, 1400)
     return ajouter({ cle: p, page: p, nom: l.textContent!, detail: c.querySelector('p')?.textContent ?? '', image: c.querySelector('img')?.getAttribute('src') ?? '', prix: prix[0], qty: 1, vendeur: food ? 'Mark Food' : 'Market Place', food }, b)
   }
