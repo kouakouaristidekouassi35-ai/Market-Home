@@ -12,10 +12,10 @@ import { ADMIN_URL } from '../db'
 const db = postgres(ADMIN_URL, { max: 1, onnotice: () => {} })
 type Session = { id: string; amount: string; status: string; transaction_id: string | null; transaction_status: string | null; requested: string; tx: string; body: Record<string, unknown> }
 const sessions = new Map<string, Session>()
-let cancelled: string[] = []
+let cancelled: string[] = [], described = false
 const answer = (data: unknown, status = 200) => new Response(JSON.stringify({ success: status < 300, data, code: status }), { status })
 beforeEach(() => {
-  sessions.clear(); cancelled = []
+  sessions.clear(); cancelled = []; described = false
   Object.assign(process.env, { SASPAY_API_KEY: 'sk_test_x', SASPAY_WEBHOOK_SECRET: 'whsec' })
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
     const path = new URL(url).pathname.replace('/api/v1', '')
@@ -28,8 +28,9 @@ beforeEach(() => {
     const [, kind, id, what] = path.split('/')
     if (what === 'cancel') { cancelled.push(id); return answer({}) }
     if (kind === 'checkout-sessions') return answer(sessions.get(id))
-    const s = [...sessions.values()].find((x) => x.transaction_id === id)!
-    return answer({ status: s.tx, requested_amount: s.requested, client_fee: '50.00', currency: 'XOF', network: 'orange_ci' })
+    const s = [...sessions.values()].find((x) => x.transaction_id === id)
+    if (!s) return answer({}, 404)
+    return answer({ description: described ? s.body.description : null, status: s.tx, requested_amount: s.requested, client_fee: '50.00', currency: 'XOF', network: 'orange_ci' })
   })
 })
 afterEach(() => { vi.unstubAllGlobals(); delete process.env.SASPAY_API_KEY; delete process.env.SASPAY_WEBHOOK_SECRET; process.env.PAYMENT_MODE = 'sandbox' })
@@ -129,4 +130,33 @@ test('un état rapide en panne est relu sur la fiche complète, et l’erreur d�
   expect(await readTrial(id)).toMatchObject({ paid: true, fee: 50 })
   vi.stubGlobal('fetch', async (url: string) => answer({ message: url.endsWith('/status/') ? 'opérateur muet' : 'autre' }, 500))
   await expect(readTrial(id)).rejects.toThrow('opérateur muet')
+})
+
+/** Un client ouvre beaucoup de paiements du même montant, plus récents que celui des autres. */
+async function flood(count: number) {
+  const d = await due(); await openPayment(d.checkout, d.user, 'wave')
+  const p = await row(d.checkout)
+  await db`insert into payments(reference, checkout_id, user_id, method, provider, provider_ref, amount, order_ids, is_sandbox, status, created_at)
+    select 'MHPX' || gen_random_uuid(), ${d.checkout}, ${d.user}, 'wave', 'saspay', gen_random_uuid()::text, 7000, '{}', true, 'cancelled', now() + interval '1 minute' from generate_series(1, ${count})`
+  return p
+}
+test('les paiements ouverts en masse par un client n’empêchent pas de confirmer celui d’un autre', async () => {
+  const d = await due(); await openPayment(d.checkout, d.user, 'wave')
+  const s = settle(await row(d.checkout)); await flood(150)
+  expect((await send('transaction.success', { id: s.transaction_id, amount: '7000.00' })).outcome).toBe('succeeded')
+  expect(await status(d.order)).toBe('paid')
+})
+test('la référence du paiement suffit à le retrouver, sans relire les autres', async () => {
+  const d = await due(); await openPayment(d.checkout, d.user, 'wave')
+  const s = settle(await row(d.checkout)); await flood(5); described = true
+  const seen = vi.fn(globalThis.fetch); vi.stubGlobal('fetch', seen)
+  expect((await send('transaction.success', { id: s.transaction_id, amount: '7000.00' })).outcome).toBe('succeeded')
+  expect(seen).toHaveBeenCalledTimes(3)
+})
+test('une commande payée sans notification n’est pas annulée au bout du délai', async () => {
+  const d = await due(); await openPayment(d.checkout, d.user, 'wave')
+  settle(await row(d.checkout)); await flood(150)
+  await db`update orders set expires_at = now() - interval '1 minute' where id = ${d.order}`
+  const { expireOrders } = await import('@/lib/orders'); await expireOrders()
+  expect(await status(d.order)).toBe('paid')
 })

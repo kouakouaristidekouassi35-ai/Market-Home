@@ -128,6 +128,21 @@ describe('commande et stock', () => {
     expect(await status(orders[0].id)).toBe('cancelled')
     expect((await db`select status from refunds where payment_id = ${p.id}`)[0]?.status).toBe('succeeded')
   })
+  test('un client ne bloque pas le stock avec des commandes jamais payées', async () => {
+    const w = await person(), v = await variant(db`true`), made: Awaited<ReturnType<typeof order>>[] = []
+    for (let i = 0; i < 3; i++) made.push(await order(w, [v.id]))
+    const before = await stock(v.id)
+    await expect(order(w, [v.id])).rejects.toThrow('3 commandes en attente')
+    expect(await stock(v.id)).toBe(before)
+    expect(await as(w, () => cancelOrder(made[0].orders[0].id))).toEqual({})
+    await pay((await order(w, [])).p)
+    // Annuler puis recommencer sans fin est aussi limité
+    for (const m of made.slice(1)) await as(w, () => cancelOrder(m.orders[0].id))
+    await db`insert into checkouts(user_id, idempotency_key, total, is_sandbox) select ${w.id}, gen_random_uuid(), 100, true from generate_series(1, 7)`
+    await db`insert into orders(checkout_id, user_id, partner_id, universe, mode, subtotal, discount, delivery_fee, total, eta_min, eta_max, handover_code, is_sandbox, status)
+      select c.id, ${w.id}, ${house}, 'supermarket', 'pickup', 100, 0, 0, 100, 10, 20, '1234', true, 'cancelled' from checkouts c where user_id = ${w.id} and total = 100`
+    await expect(order(w, [v.id])).rejects.toThrow('impayées')
+  })
   test('annuler une commande payée rembourse et rend le stock', async () => {
     const w = await person(), v = await variant(db`true`), before = await stock(v.id), { orders, p } = await order(w, [v.id])
     await pay(p)

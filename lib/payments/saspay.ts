@@ -56,7 +56,7 @@ export const saspay: PaymentProvider = {
   needsEmail: true,
   async create(p, urls, { label, customer }) {
     const s = await api('POST', '/checkout-sessions/', {
-      amount: `${p.amount}.00`, currency: 'XOF', country: 'CI', description: label, customer_name: customer.name, customer_email: customer.email,
+      amount: `${p.amount}.00`, currency: 'XOF', country: 'CI', description: `${label}, ${p.reference}`, customer_name: customer.name, customer_email: customer.email,
       ...(customer.phone ? { customer_phone: customer.phone } : {}), return_url: urls.success, metadata: { reference: p.reference },
       fee_charge_mode: 'ADD_ON', // les frais SasPay s'ajoutent au montant : ils dépassent la commission de 1 %
       expires_at: new Date(Date.now() + 30 * 60_000).toISOString(),
@@ -65,16 +65,24 @@ export const saspay: PaymentProvider = {
     return { redirectUrl: String(s.checkout_url), providerRef: String(s.id) }
   },
   async parseWebhook(req, open) {
-    const raw = await req.text(), t = req.headers.get('x-webhook-timestamp') ?? '', got = req.headers.get('x-webhook-signature') ?? ''
-    const want = createHmac('sha256', process.env.SASPAY_WEBHOOK_SECRET!).update(`${t}.${raw}`).digest('hex')
-    if (!/^\d+$/.test(t) || Math.abs(Date.now() / 1000 - Number(t)) > 300 || !/^[0-9a-f]{64}$/.test(got) || !timingSafeEqual(Buffer.from(got), Buffer.from(want))) throw new SignatureError()
+    const raw = await req.text(), at = req.headers.get('x-webhook-timestamp') ?? '', got = req.headers.get('x-webhook-signature') ?? ''
+    const want = createHmac('sha256', process.env.SASPAY_WEBHOOK_SECRET!).update(`${at}.${raw}`).digest('hex')
+    if (!/^\d+$/.test(at) || Math.abs(Date.now() / 1000 - Number(at)) > 300 || !/^[0-9a-f]{64}$/.test(got) || !timingSafeEqual(Buffer.from(got), Buffer.from(want))) throw new SignatureError()
     const b = JSON.parse(raw) as { event?: string; data?: { id?: string; amount?: string; network?: string } }
     if (!b.event?.startsWith('transaction.') || !b.data?.id) return null
-    // La notification ne cite pas notre page de paiement : on retrouve le paiement en relisant ceux qui attendent, montant identique d'abord
-    const all = await open(Number(b.data.amount) || 0)
-    for (let i = 0; i < all.length; i += 10) {
-      const seen = await Promise.all(all.slice(i, i + 10).map((p) => read(p).catch(() => null))), hit = seen.find((x) => x?.tx === String(b.data!.id))
-      if (hit) return hit.event && { ...hit.event, method: hit.event.method ?? operator(b.data.network) }
+    const mine = async (p: Charge) => { const x = await read(p).catch(() => null); return x?.tx === String(b.data!.id) ? x : null }
+    const answer = (x: { event: ProviderEvent | null }) => x.event && { ...x.event, method: x.event.method ?? operator(b.data!.network) }
+    // Notre référence figure dans la description de la page : on retrouve le paiement directement
+    const t = await api('GET', `/payments/${encodeURIComponent(String(b.data.id))}/verify/`).catch(() => null)
+    const reference = /MH[PA][0-9A-F]{16}/.exec(JSON.stringify([t, b.data]))?.[0]
+    if (reference) for (const p of await open({ reference })) { const x = await mine(p); if (x) return answer(x) }
+    // Sinon on relit les paiements en attente du même montant, à tour de rôle entre clients
+    for (const amount of new Set([t?.requested_amount, b.data.amount].map(Number).filter((n) => n > 0))) {
+      const all = await open({ amount })
+      for (let i = 0; i < all.length; i += 10) {
+        const x = (await Promise.all(all.slice(i, i + 10).map(mine))).find(Boolean)
+        if (x) return answer(x)
+      }
     }
     if (b.event === 'transaction.success') console.error('SasPay : transaction sans paiement correspondant', b.data.id)
     return null

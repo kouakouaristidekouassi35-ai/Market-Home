@@ -6,7 +6,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ provide
   const p = Object.hasOwn(providers, (await params).provider) ? providers[(await params).provider] : null
   if (!p?.configured()) return new Response(null, { status: 404 })
   try {
-    const e = await p.parseWebhook(req, (amount) => openCharges(p.key, amount))
+    const e = await p.parseWebhook(req, (want) => openCharges(p.key, want))
     return Response.json({ outcome: e ? await applyEvent(p.key, e) : 'ignored' })
   } catch (e) {
     if (e instanceof SignatureError) return Response.json({ error: 'signature' }, { status: 401 })

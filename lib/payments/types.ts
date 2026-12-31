@@ -17,7 +17,7 @@ export interface PaymentProvider {
   /** Ouvre la transaction chez le prestataire et renvoie l'adresse où envoyer le client. */
   create(p: Charge, urls: { success: string; error: string; webhook: string }, about: { label: string; customer: { name: string; email: string | null; phone: string | null } }): Promise<{ redirectUrl: string; providerRef: string }>
   /** Authentifie le webhook. Lève une erreur si la signature est invalide. */
-  parseWebhook(req: Request, open: (amount: number) => Promise<Charge[]>): Promise<ProviderEvent | null>
+  parseWebhook(req: Request, open: (want: { reference?: string; amount?: number }) => Promise<Charge[]>): Promise<ProviderEvent | null>
   /** Relit l'état réel chez le prestataire, si une notification s'est perdue. `null` : rien de nouveau. */
   check?(p: Charge): Promise<ProviderEvent | null>
   /** `manual` : le prestataire n'offre pas ce remboursement par API, un administrateur doit le traiter. */

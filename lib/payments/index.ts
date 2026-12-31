@@ -29,22 +29,34 @@ export async function openPayment(checkoutId: string, userId: string, method: Me
   return launch('payments', p, provider, who, `/commande/${checkoutId}`, 'Commande Market Home')
 }
 
-/** Paiements et abonnements récents qu'un prestataire n'a pas encore confirmés. */
-export const openCharges = (provider: string, amount = 0) => system((tx) => tx<Charge[]>`select * from (
-  select id, reference, amount, method, provider, provider_ref, status, created_at from payments where provider = ${provider} and provider_ref is not null and status not in ('succeeded','refunded','partially_refunded') and created_at > now() - interval '2 days'
-  union all select id, reference, amount, method, provider, provider_ref, status, created_at from subscriptions where provider = ${provider} and provider_ref is not null and status <> 'succeeded' and created_at > now() - interval '2 days'
-  ) c order by (amount = ${amount}) desc, (status in ('pending','processing')) desc, created_at desc limit 60`)
+/** Paiements et abonnements récents que le prestataire n'a pas encore confirmés.
+ *  Le tour de rôle se fait par client : ouvrir beaucoup de paiements ne repousse jamais ceux des autres. */
+export const openCharges = (provider: string, want: { reference?: string; amount?: number } = {}) => system((tx) => tx<Charge[]>`select id, reference, amount, method, provider, provider_ref, status from (
+  select c.*, row_number() over (partition by user_id order by (status in ('pending','processing')) desc, created_at desc) as turn from (
+    select id, reference, amount, method, provider, provider_ref, status, user_id, created_at, checked_at from payments where provider = ${provider} and provider_ref is not null and status not in ('succeeded','refunded','partially_refunded') and created_at > now() - interval '2 days'
+    union all select id, reference, amount, method, provider, provider_ref, status, user_id, created_at, checked_at from subscriptions where provider = ${provider} and provider_ref is not null and status <> 'succeeded' and created_at > now() - interval '2 days'
+  ) c where ${want.reference ? tx`reference = ${want.reference}` : want.amount ? tx`amount = ${want.amount}` : tx`true`}
+  ) c order by ${want.amount ? tx`turn, created_at desc` : tx`checked_at nulls first, turn, created_at`} limit 100`)
 /** Rattrape une notification perdue ou en retard : on demande l'état au prestataire. */
 export async function recheck(p: Charge) {
   const provider = providers[p.provider]
   if (!provider?.check || !provider.configured()) return
   try {
+    await system((tx) => tx`update ${tx(p.reference.startsWith('MHA') ? 'subscriptions' : 'payments')} set checked_at = now() where id = ${p.id}`)
     const e = await provider.check(p)
     if (e) return await applyEvent(p.provider, e)
   } catch (e) { console.error('Relecture du paiement impossible', p.reference, e) }
 }
 export async function recheckAll() {
-  for (const p of Object.values(providers)) if (p.check && p.configured()) for (const c of await openCharges(p.key)) await recheck(c)
+  for (const p of Object.values(providers)) if (p.check && p.configured()) await recheckEach(await openCharges(p.key))
+}
+async function recheckEach(list: Charge[]) {
+  for (let i = 0; i < list.length; i += 10) await Promise.all(list.slice(i, i + 10).map(recheck))
+}
+/** Avant d'annuler des commandes en retard : leur paiement a pu aboutir sans que la notification arrive. */
+export async function recheckCheckouts(ids: string[]) {
+  if (ids.length) await recheckEach(await system((tx) => tx<Charge[]>`select * from (select p.*, row_number() over (partition by checkout_id order by created_at desc) as turn from payments p
+    where checkout_id = any(${ids}::uuid[]) and provider_ref is not null and status not in ('succeeded','refunded','partially_refunded')) p where turn <= 3`))
 }
 
 /** Seul chemin qui confirme un paiement. Rejouable sans effet : un événement n'est traité qu'une fois. */

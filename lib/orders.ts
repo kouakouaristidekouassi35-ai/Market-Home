@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { cartId, cartOwner, readCart } from './cart'
 import { audit, notify, sql, system } from './db'
 import { METHODS, STATUS, phoneCI, type Method, type OrderStatus } from './format'
-import { isLive, openPayment, refundPayment } from './payments'
+import { isLive, openPayment, recheckCheckouts, refundPayment } from './payments'
 import type { PaymentRow } from './payments/types'
 
 const opt = (n: number) => z.string().trim().max(n).optional().transform((v) => v || null)
@@ -30,7 +30,7 @@ export async function placeOrder(userId: string, raw: unknown): Promise<{ url: s
   const parsed = checkoutSchema.safeParse(raw)
   if (!parsed.success) return { error: 'Vérifiez votre commande.' }
   const input = parsed.data
-  await expireOrders()
+  await expireOrders(5)
   const owner = await cartOwner()
   let id: string
   try {
@@ -47,6 +47,12 @@ export async function placeOrder(userId: string, raw: unknown): Promise<{ url: s
         if (again) return again.id as string
         throw new Refuse('Votre panier est vide.')
       }
+      // Chaque commande non payée retient du stock : on en limite le nombre par client
+      const [held] = await tx`select count(distinct checkout_id) filter (where status = 'pending')::int as open,
+        (count(distinct checkout_id) - count(distinct checkout_id) filter (where status not in ('pending','cancelled') or exists (select 1 from payments p where p.checkout_id = o.checkout_id and p.status in ('succeeded','refunded','partially_refunded'))))::int as unpaid
+        from orders o where user_id = ${userId} and created_at > now() - interval '1 day'`
+      if (held.open >= 3) throw new Refuse('Vous avez déjà 3 commandes en attente de paiement. Payez-les ou annulez-les depuis votre compte avant d’en passer une autre.')
+      if (held.unpaid >= 10) throw new Refuse('Trop de commandes sont restées impayées aujourd’hui. Réessayez demain ou contactez le service client.')
       if (isLive()) { // un abonnement de test ne permet pas de vendre pour de vrai
         const ok = new Set((await tx`select id from partners p where is_house or exists (select 1 from subscriptions s where s.partner_id = p.id and s.status = 'succeeded' and not s.is_sandbox and s.period_end > now())`).map((r) => r.id))
         const no = cart.groups.find((g) => !ok.has(g.partnerId))
@@ -138,8 +144,9 @@ export async function moveOrder(orderId: string, to: OrderStatus, actor: string 
 }
 
 /** Libère les stocks des commandes jamais payées. */
-export async function expireOrders() {
-  const late = await system((tx) => tx`select id from orders where status = 'pending' and expires_at < now() order by id limit 50`)
+export async function expireOrders(max = 50) {
+  const late = await system((tx) => tx`select id, checkout_id from orders where status = 'pending' and expires_at < now() order by expires_at, id limit ${max}`)
+  await recheckCheckouts([...new Set(late.map((o) => o.checkout_id as string))])
   for (const o of late) await moveOrder(o.id, 'cancelled', null, 'Délai de paiement dépassé', { only: ['pending'], otherwise: 'Commande déjà traitée.' })
   return late.length
 }
