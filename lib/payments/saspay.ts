@@ -5,12 +5,14 @@ import { SignatureError, type Charge, type PaymentProvider, type ProviderEvent }
 // D'après https://docs.saspay.me (page de paiement hébergée). Le client y choisit Wave, Orange Money, MTN ou Moov.
 const live = () => process.env.PAYMENT_MODE === 'live'
 type Json = Record<string, unknown>
+/** Un copier-coller depuis un téléphone ajoute souvent des espaces ou des guillemets. */
+const key = () => (process.env.SASPAY_API_KEY ?? '').replace(/[\s"'\u200b\ufeff]/g, '')
 /** Les clés de test ont leur propre serveur. */
-const host = () => (process.env.SASPAY_API_KEY?.startsWith('sk_test_') ? 'https://sandbox-api.saspay.me' : 'https://api.saspay.me')
+const host = () => (key().startsWith('sk_test_') ? 'https://sandbox-api.saspay.me' : 'https://api.saspay.me')
 async function api(method: 'GET' | 'POST', path: string, body?: object, wait = 9000): Promise<Json> {
   const r = await fetch(`${host()}/api/v1${path}`, {
     method, signal: AbortSignal.timeout(wait), cache: 'no-store', body: body && JSON.stringify(body),
-    headers: { Authorization: `Bearer ${process.env.SASPAY_API_KEY}`, 'Content-Type': 'application/json', Accept: 'application/json' },
+    headers: { Authorization: `Bearer ${key()}`, 'Content-Type': 'application/json', Accept: 'application/json' },
   })
   const j = (await r.json().catch(() => null)) as Json | null
   if (!r.ok || !j || j.success === false) throw new Error(`SasPay ${r.status} ${path.split('/')[1]} : ${JSON.stringify(j).slice(0, 300)}`)
@@ -50,7 +52,7 @@ export const saspay: PaymentProvider = {
   key: 'saspay', methods: ['wave', 'orange_money', 'mtn_money', 'moov_money'],
   get sandbox() { return !live() },
   // Une clé de test ne sert jamais en réel, une clé réelle jamais en test
-  configured: () => !!process.env.SASPAY_WEBHOOK_SECRET && !!process.env.SASPAY_API_KEY?.startsWith(live() ? 'sk_live_' : 'sk_test_'),
+  configured: () => !!process.env.SASPAY_WEBHOOK_SECRET && key().startsWith(live() ? 'sk_live_' : 'sk_test_'),
   needsEmail: true,
   async create(p, urls, { label, customer }) {
     const s = await api('POST', '/checkout-sessions/', {
@@ -84,7 +86,9 @@ export const saspay: PaymentProvider = {
 
 /** Essai réel de l'administrateur : une petite somme, sans lien avec une commande ni un abonnement. Marche même si la boutique est en mode test. */
 export const TRIAL = 200
-export const trialReady = () => !!process.env.SASPAY_API_KEY
+export const trialReady = () => !!key()
+/** Forme de la clé, sans rien en révéler : repère une clé tronquée, masquée ou d'un autre type. */
+export const keyShape = () => `${/^sk_(live|test)_/.exec(key())?.[0] ?? 'début inattendu, ni sk_live_ ni sk_test_'}, ${key().length} caractères${/[^\w-]/.test(key()) ? ', contient des caractères inhabituels (clé masquée ?)' : ''}`
 export async function openTrial(email: string, back: string) {
   const s = await api('POST', '/checkout-sessions/', { amount: `${TRIAL}.00`, currency: 'XOF', country: 'CI', description: 'Essai Market Home', customer_name: 'Essai Market Home', customer_email: email, return_url: back, fee_charge_mode: 'ADD_ON' })
   if (!s.id || !/^https:\/\//.test(String(s.checkout_url))) throw new Error('SasPay : réponse inattendue')
