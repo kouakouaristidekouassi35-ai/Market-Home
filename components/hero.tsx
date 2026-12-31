@@ -95,7 +95,7 @@ export function Hero({ shots }: { shots: Record<'market' | 'food' | 'service', S
           </div>
         </div>
         <Temps x={market} titre={market.baseline} texte="Des vendeurs choisis, des produits du quotidien et des trouvailles ivoiriennes, réunis dans un seul panier." cta="Explorer Market Place" shots={shots.market} />
-        <Temps x={food} u="food" titre={food.baseline} texte="Garba, kedjenou, braisés ou envies d’ailleurs : choisissez une table, le livreur s’occupe du reste." cta="Découvrir Mark Food" shots={shots.food} />
+        <Temps x={food} u="food" titre={food.baseline} texte={'Garba, kedjenou, braisés ou envies d’ailleurs\u00a0: choisissez une table, le livreur s’occupe du reste.'} cta="Découvrir Mark Food" shots={shots.food} />
         <Temps x={service} u="service" titre={service.baseline} texte="Site, boutique en ligne, identité, vidéo : décrivez votre projet, vous recevez une réponse et un devis." cta="Découvrir Service" shots={shots.service} />
       </div>
     </section>

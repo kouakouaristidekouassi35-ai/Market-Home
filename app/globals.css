@@ -132,7 +132,7 @@ body:has(main > [data-u='service']) { --sol: #04120d; }
   .prose blockquote { background: rgb(255 178 90 / 0.2); border-radius: 1.25rem; padding: 1rem 1.2rem; }
 
   /* Accueil : la scène reste en place, les univers défilent devant */
-  .scene { --p: 0; position: relative; color: #fff; }
+  .scene { --p: 0; position: relative; overflow-x: clip; color: #fff; }
   .scene-fond { position: sticky; top: 0; height: 100vh; height: 100lvh; overflow: hidden; background: #062016; }
   .scene-fond > .ciel { position: absolute; inset: 0; transition: opacity 0.7s; opacity: 0; }
   .scene[data-e='0'] .ciel:nth-child(1), .scene[data-e='1'] .ciel:nth-child(2), .scene[data-e='2'] .ciel:nth-child(3), .scene[data-e='3'] .ciel:nth-child(4) { opacity: 1; }

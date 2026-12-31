@@ -1,6 +1,7 @@
 import postgres from 'postgres'
 import { migrate } from '../db/migrate.ts'
 import { seedDemo } from '../db/seed-demo.ts'
+import { seedServices } from '../db/seed-services.ts'
 import { seedReference } from '../db/seed-reference.ts'
 
 try { process.loadEnvFile('.env.local') } catch { /* variables fournies par l'environnement */ }
@@ -23,6 +24,7 @@ export async function reset() {
   await migrate(admin, PASSWORD)
   await seedReference(admin)
   await seedDemo(admin)
+  await seedServices(admin)
   const s = postgres(admin, { max: 1 })
   await s`delete from restaurant_hours`
   await s`insert into restaurant_hours(restaurant_id, weekday, opens, closes) select r.id, d, '00:00', '23:59:59' from restaurants r, generate_series(0, 6) d`

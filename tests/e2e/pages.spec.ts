@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { login, quiet } from './outils'
 
-const PUBLIC = ['/', '/supermarket', '/food', '/food/restaurants', '/promotions', '/recherche?q=riz', '/devenir-partenaire', '/connexion', '/inscription', '/panier', '/credits', '/infos/conditions-generales', '/infos/confidentialite']
+const PUBLIC = ['/', '/supermarket', '/food', '/food/restaurants', '/boutiques', '/services', '/services/devis', '/promotions', '/recherche?q=riz', '/devenir-partenaire', '/connexion', '/inscription', '/panier', '/credits', '/infos/conditions-generales', '/infos/confidentialite']
 async function check(page: Page, path: string) {
   const errors: string[] = []
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
@@ -24,9 +24,9 @@ for (const p of PUBLIC) test(`page ${p}`, async ({ page }) => { await quiet(page
 
 test('fiches produit, plat et restaurant', async ({ page }) => {
   await quiet(page); await page.emulateMedia({ reducedMotion: 'reduce' })
-  for (const [list, prefix] of [['/supermarket', '/supermarket/'], ['/food', '/food/plats/'], ['/food/restaurants', '/food/restaurants/']]) {
+  for (const [list, prefix] of [['/supermarket', '/supermarket/'], ['/food', '/food/plats/'], ['/food/restaurants', '/food/restaurants/'], ['/boutiques', '/boutiques/'], ['/services', '/services/']]) {
     await page.goto(list)
-    await check(page, (await page.locator(`main a[href^="${prefix}"]`).first().getAttribute('href'))!)
+    await check(page, (await page.locator(`main a[href^="${prefix}"]:not([href="/services/devis"])`).first().getAttribute('href'))!)
   }
 })
 test('aucun lien mort', async ({ page, request }, info) => {
@@ -42,6 +42,16 @@ test('aucun lien mort', async ({ page, request }, info) => {
   while (queue.length) await Promise.all(queue.splice(0, 12).map(visit))
   expect(seen.size).toBeGreaterThan(80)
   expect(bad).toEqual([])
+})
+test('trois univers, chacun sa navigation, et aucune barre basse sur l’accueil', async ({ page }, info) => {
+  await quiet(page); await page.goto('/')
+  const barre = page.getByRole('navigation', { name: /^Rapide/ })
+  await expect(barre).toHaveCount(0)
+  for (const [k, url, lien] of [['market', '/supermarket', 'Boutiques'], ['food', '/food', 'Restaurants'], ['service', '/services', 'Devis']]) {
+    await page.goto('/'); await page.locator(`main a[data-univers="${k}"]`).first().click()
+    await expect(page).toHaveURL(new RegExp(`${url}$`), { timeout: 15000 })
+    if (info.project.name === 'telephone') await expect(barre.getByRole('link', { name: lien })).toBeVisible()
+  }
 })
 test('page inconnue', async ({ page }) => { const r = await page.goto('/nexiste-pas'); expect(r!.status()).toBe(404); await expect(page.getByRole('heading').first()).toBeVisible() })
 test('administration : chaque écran', async ({ page }) => {
