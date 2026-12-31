@@ -148,3 +148,17 @@ export function ServiceCard({ s }: { s: Service }) {
     </article>
   )
 }
+/** Accueil : la photo, le nom, le prix. Rien d'autre. */
+export function ArticleSimple({ href, nom, photo, detail, prix, des, choix, demo, off, variantId, mealId }: { href: string; nom: string; photo: string | null; detail: string; prix: { price: number; base_price: number; percent: number | null }; des?: boolean; choix: boolean; demo: boolean; off: boolean; variantId?: string; mealId?: string }) {
+  return (
+    <article data-envol className="group relative flex min-w-0 flex-col">
+      <Link href={href} tabIndex={-1} aria-hidden data-photo className="relative block aspect-square overflow-hidden rounded-[1.4rem] bg-creme"><Photo id={photo} alt="" sizes="(min-width: 1024px) 22vw, 46vw" className={`transition duration-700 ease-sortie group-hover:scale-104 ${off ? 'grayscale-75' : ''}`} /></Link>
+      <h3 className="mt-3 text-[1.08rem] sm:text-xl"><Link href={href} className="after:absolute after:inset-0 after:content-['']">{nom}</Link></h3>
+      <p className="mt-0.5 text-sm text-gris">{demo ? `Démo · ${detail}` : detail}</p>
+      <div className="mt-auto flex items-end justify-between gap-1 pt-2">
+        <Prix price={prix.price} base={prix.base_price} percent={prix.percent} prefix={des ? 'dès' : undefined} size="text-[1.08rem] sm:text-xl" />
+        <span className="sobre relative z-10">{choix ? <Link href={href} aria-label={`Choisir, ${nom}`} className="plus"><SlidersHorizontal size={19} /></Link> : <AddButton variantId={variantId} mealId={mealId} label={`Ajouter ${nom} au panier`} disabled={off} />}</span>
+      </div>
+    </article>
+  )
+}

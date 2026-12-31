@@ -147,6 +147,10 @@ function MenuPanel({ u, place, user, go, close }: { u: Univers | null; place: Pl
     </Modal>
   )
 }
+/** Le champ de l'accueil ouvre la recherche complète. */
+export function ChercherChamp({ className = '' }: { className?: string }) {
+  return <button onClick={() => ouvrir('search')} className={`champ flex !min-h-14 items-center gap-3 !rounded-2xl text-left text-gris transition hover:border-vert-2 ${className}`}><Search size={21} className="shrink-0 text-vert" />Que cherchez-vous ?</button>
+}
 export function PlaceChip({ label, dark }: { label: string | null; dark?: boolean }) {
   return <button onClick={() => ouvrir('place')} className={`inline-flex min-h-11 items-center gap-2 rounded-2xl px-4 text-[0.95rem] font-semibold transition active:scale-95 ${dark ? 'verre-nuit' : 'verre text-vert'}`}><MapPin size={17} />{label ? `Livré à ${label}` : 'Choisir ma ville'}<ChevronDown size={15} /></button>
 }

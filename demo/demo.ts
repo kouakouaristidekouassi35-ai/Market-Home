@@ -1,6 +1,5 @@
 import { fly } from '@/lib/envol'
 import { relief } from '@/lib/relief'
-import { animer } from '@/lib/scene/animer'
 import { UNIVERS, type Univers } from '@/lib/univers'
 
 type Entree = { h: number; r: number; f: number; nom?: string; image?: string; prix?: string; genre?: string }
@@ -17,13 +16,11 @@ const X = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="c
 const F = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-7-7 7 7-7 7"/></svg>'
 
 let table: { commun: string[]; index: Record<string, Entree> } = { commun: [], index: {} }
-let arret = () => {}, courante = 'accueil', panier: Ligne[] = [], etats: string[] = [], accueil = ''
+let courante = 'accueil', panier: Ligne[] = [], etats: string[] = [], accueil = ''
 const univers = (n: string): Univers | null => (/^(supermarket|boutiques)/.test(n) ? 'market' : /^food/.test(n) ? 'food' : /^services/.test(n) ? 'service' : null)
 
 // Pages ---------------------------------------------------------------------
 function brancher() {
-  arret(); arret = () => {}
-  const s = vue.querySelector<HTMLElement>('.scene'); if (s) arret = animer(s)
   haut(); compteur()
 }
 function haut() { vue.querySelector('.entete')?.setAttribute('data-haut', String(scrollY < 24)) }
@@ -40,7 +37,7 @@ async function aller() {
     const p = n === 'accueil' ? { m: accueil, v: [] } : (await lot(u ?? 'service'))[n]
     if (courante !== n) return void lever?.()
     if (lever) await new Promise((r) => setTimeout(r, 480))
-    arret(); arret = () => {}; etats = p.v; fermer()
+    etats = p.v; fermer()
     vue.innerHTML = table.commun[e.h] + table.commun[e.r] + p.m + table.commun[e.f]
     scrollTo(0, 0); brancher()
   } catch { toast('Page indisponible, réessayez.') } finally { lever?.() }

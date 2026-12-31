@@ -131,17 +131,8 @@ body:has(main > [data-u='service']) { --sol: #04120d; }
   .prose ul { list-style: disc; padding-left: 1.3rem; } .prose li { margin-bottom: 0.4rem; }
   .prose blockquote { background: rgb(255 178 90 / 0.2); border-radius: 1.25rem; padding: 1rem 1.2rem; }
 
-  /* Accueil : la scène reste en place, les univers défilent devant */
-  .scene { --p: 0; position: relative; overflow-x: clip; color: #fff; }
-  .scene-fond { position: sticky; top: 0; height: 100vh; height: 100lvh; overflow: hidden; background: #062016; }
-  .scene-fond > .ciel { position: absolute; inset: 0; transition: opacity 0.7s; opacity: 0; }
-  .scene[data-e='0'] .ciel:nth-child(1), .scene[data-e='1'] .ciel:nth-child(2), .scene[data-e='2'] .ciel:nth-child(3), .scene[data-e='3'] .ciel:nth-child(4) { opacity: 1; }
-  .scene-textes { position: relative; margin-top: -100vh; margin-top: -100lvh; }
-  .scene-image { position: absolute; transition: opacity 0.7s, transform 1s var(--ease-sortie); opacity: 0; transform: translateY(6%) scale(0.92); }
-  .scene[data-e='0'] .scene-image:nth-of-type(1), .scene[data-e='1'] .scene-image:nth-of-type(2), .scene[data-e='2'] .scene-image:nth-of-type(3), .scene[data-e='3'] .scene-image:nth-of-type(4) { opacity: 1; transform: none; }
-  .scene[data-prete] .scene-image { opacity: 0 !important; transition-duration: 0.28s; }
-  .scene canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; opacity: 0; transition: opacity 0.9s; }
-  .scene[data-prete] canvas { opacity: 1; transition: opacity 0.6s 0.24s; }
+  /* Accueil : un seul accent, le vert de la marque */
+  .sobre { --vif: #17694a; --vif-2: #0f4430; --vif-encre: #fff; }
 
   /* Objets du Service : feuilles de verre empilées en profondeur */
   .objet { position: relative; transform-style: preserve-3d; transform: rotateX(calc(16deg + var(--rx, 0deg) * 1.6)) rotateY(calc(-26deg + var(--ry, 0deg) * 1.8)); transition: transform 0.6s var(--ease-sortie); }
