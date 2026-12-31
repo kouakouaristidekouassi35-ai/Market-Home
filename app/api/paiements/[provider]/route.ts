@@ -1,10 +1,15 @@
-import { applyEvent, openCharges, providers } from '@/lib/payments'
+import { applyEvent, isLive, openCharges, providers } from '@/lib/payments'
 import { SignatureError } from '@/lib/payments/types'
 
 /** Webhooks des prestataires. Seule une notification authentifiée peut confirmer un paiement. */
 export async function POST(req: Request, { params }: { params: Promise<{ provider: string }> }) {
   const p = Object.hasOwn(providers, (await params).provider) ? providers[(await params).provider] : null
-  if (!p?.configured()) return new Response(null, { status: 404 })
+  if (!p) return new Response(null, { status: 404 })
+  if (!p.configured()) {
+    // SasPay vérifie l'adresse avant de donner son secret : hors mode réel on répond, sans rien lire ni traiter
+    if (!isLive()) { console.info('Webhook', p.key, 'reçu avant activation : ignoré'); return Response.json({ outcome: 'ignored' }) }
+    return new Response(null, { status: 404 }) // en réel, un refus fait renvoyer l'événement plus tard
+  }
   try {
     const e = await p.parseWebhook(req, (want) => openCharges(p.key, want))
     return Response.json({ outcome: e ? await applyEvent(p.key, e) : 'ignored' })

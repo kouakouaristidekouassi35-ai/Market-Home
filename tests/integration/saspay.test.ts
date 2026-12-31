@@ -86,6 +86,16 @@ test('une notification ne suffit pas si SasPay ne confirme pas le paiement ou le
   expect(await status(d.order)).toBe('pending')
   expect((await send('webhook.test', {})).outcome).toBe('ignored')
 })
+test('avant activation, l’adresse répond sans rien confirmer', async () => {
+  const d = await due(); await openPayment(d.checkout, d.user, 'wave')
+  const s = settle(await row(d.checkout)), data = { id: s.transaction_id, amount: '7000.00' }
+  delete process.env.SASPAY_WEBHOOK_SECRET
+  expect(await send('transaction.success', data)).toEqual({ code: 200, outcome: 'ignored' })
+  expect([await status(d.order), (await row(d.checkout)).status]).toEqual(['pending', 'pending'])
+  process.env.PAYMENT_MODE = 'live' // en réel, rien n'est avalé en silence
+  const r = await webhook(new Request('http://t/', { method: 'POST', body: '{}' }), { params: Promise.resolve({ provider: 'saspay' }) })
+  expect(r.status).toBe(404)
+})
 test('un essai refusé laisse recommencer, une notification perdue est rattrapée', async () => {
   const d = await due(); await openPayment(d.checkout, d.user, 'wave')
   const p = await row(d.checkout), s = sessions.get(p.provider_ref!)!
