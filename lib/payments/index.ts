@@ -30,10 +30,10 @@ export async function openPayment(checkoutId: string, userId: string, method: Me
 }
 
 /** Paiements et abonnements récents qu'un prestataire n'a pas encore confirmés. */
-export const openCharges = (provider: string) => system((tx) => tx<Charge[]>`
+export const openCharges = (provider: string, amount = 0) => system((tx) => tx<Charge[]>`select * from (
   select id, reference, amount, method, provider, provider_ref, status, created_at from payments where provider = ${provider} and provider_ref is not null and status not in ('succeeded','refunded','partially_refunded') and created_at > now() - interval '2 days'
   union all select id, reference, amount, method, provider, provider_ref, status, created_at from subscriptions where provider = ${provider} and provider_ref is not null and status <> 'succeeded' and created_at > now() - interval '2 days'
-  order by created_at desc limit 60`)
+  ) c order by (amount = ${amount}) desc, (status in ('pending','processing')) desc, created_at desc limit 60`)
 /** Rattrape une notification perdue ou en retard : on demande l'état au prestataire. */
 export async function recheck(p: Charge) {
   const provider = providers[p.provider]

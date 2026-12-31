@@ -56,7 +56,7 @@ export const saspay: PaymentProvider = {
     const b = JSON.parse(raw) as { event?: string; data?: { id?: string; amount?: string; network?: string } }
     if (!b.event?.startsWith('transaction.') || !b.data?.id) return null
     // La notification ne cite pas notre page de paiement : on retrouve le paiement en relisant ceux qui attendent, montant identique d'abord
-    const same = (p: Charge) => Number(b.data!.amount) === p.amount, all = (await open()).sort((x, y) => Number(same(y)) - Number(same(x)))
+    const all = await open(Number(b.data.amount) || 0)
     for (let i = 0; i < all.length; i += 10) {
       const seen = await Promise.all(all.slice(i, i + 10).map((p) => read(p).catch(() => null))), hit = seen.find((x) => x?.tx === String(b.data!.id))
       if (hit) return hit.event && { ...hit.event, method: hit.event.method ?? operator(b.data.network) }

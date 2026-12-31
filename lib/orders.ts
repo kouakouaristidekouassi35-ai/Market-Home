@@ -47,6 +47,11 @@ export async function placeOrder(userId: string, raw: unknown): Promise<{ url: s
         if (again) return again.id as string
         throw new Refuse('Votre panier est vide.')
       }
+      if (isLive()) { // un abonnement de test ne permet pas de vendre pour de vrai
+        const ok = new Set((await tx`select id from partners p where is_house or exists (select 1 from subscriptions s where s.partner_id = p.id and s.status = 'succeeded' and not s.is_sandbox and s.period_end > now())`).map((r) => r.id))
+        const no = cart.groups.find((g) => !ok.has(g.partnerId))
+        if (no) throw new Refuse(`${no.vendor} ne prend pas de commande en ce moment.`)
+      }
       const lines = cart.groups.map((g) => {
         if (g.problem) throw new Refuse(`${g.vendor} : ${g.problem.toLowerCase()}.`)
         if (g.isDemo && isLive()) throw new Refuse(`${g.vendor} est un vendeur de démonstration : la commande n’est pas possible.`)

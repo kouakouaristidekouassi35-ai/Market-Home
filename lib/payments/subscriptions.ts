@@ -34,7 +34,7 @@ export async function openSubscription(partnerId: string, userId: string, method
 export async function applySubscription(tx: TransactionSql, provider: string, e: ProviderEvent): Promise<string> {
   const [found] = await tx`select partner_id from subscriptions where reference = ${e.reference} and provider = ${provider}`
   if (!found) return 'unknown_reference'
-  const [partner] = await tx`select id, name, paid_until from partners where id = ${found.partner_id} for update`
+  const [partner] = await tx`select id from partners where id = ${found.partner_id} for update`
   const [s] = await tx`select * from subscriptions where reference = ${e.reference} for update`
   if (s.status === 'succeeded') return 'already_succeeded'
   if (e.status !== 'succeeded') {
@@ -45,14 +45,21 @@ export async function applySubscription(tx: TransactionSql, provider: string, e:
     await audit(tx, null, 'abonnement.montant_incoherent', 'subscriptions', s.id, { attendu: s.amount, recu: e.amount, devise: e.currency })
     return 'amount_mismatch'
   }
+  // Un mois payé en test ne s'ajoute jamais à un mois payé pour de vrai
+  const [last] = await tx`select max(period_end) as end from subscriptions where partner_id = ${partner.id} and status = 'succeeded' and is_sandbox = ${s.is_sandbox}`
   const [done] = await tx`update subscriptions set status = 'succeeded', error = null, method = coalesce(${e.method ?? null}::payment_method, method), updated_at = now(),
-      period_start = greatest(now(), ${partner.paid_until}::timestamptz), period_end = greatest(now(), ${partner.paid_until}::timestamptz) + interval '1 month' where id = ${s.id} returning period_end`
+      period_start = greatest(now(), ${last.end}::timestamptz), period_end = greatest(now(), ${last.end}::timestamptz) + interval '1 month' where id = ${s.id} returning period_end`
   await tx`update partners set paid_until = ${done.period_end} where id = ${partner.id}`
   for (const m of await tx`select user_id from partner_members where partner_id = ${partner.id}`)
     await notify(tx, m.user_id, 'Abonnement actif', `Vos articles sont en vente jusqu’au ${day(done.period_end)}.`, HOME)
   await audit(tx, null, 'abonnement.paye', 'partners', partner.id, { reference: s.reference, montant: s.amount })
   return 'succeeded'
 }
+
+/** En mode réel, seuls les abonnements réellement payés donnent le droit de vendre. */
+export const dropTestSubscriptions = () => system((tx) => tx`update partners p set paid_until = r.until
+  from (select x.id, max(s.period_end) filter (where not s.is_sandbox) as until from partners x join subscriptions s on s.partner_id = x.id and s.status = 'succeeded' group by x.id) r
+  where r.id = p.id and p.paid_until is distinct from r.until`)
 
 /** Prévient le vendeur cinq jours avant la fin, puis le jour où ses articles sortent de la vente. */
 export const remindSubscriptions = () => system(async (tx) => {

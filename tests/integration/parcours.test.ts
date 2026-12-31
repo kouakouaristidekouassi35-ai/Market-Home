@@ -346,6 +346,19 @@ describe('partenaire, livreur, administration', () => {
     expect(await tick('-1 minute')).toHaveLength(2)
     expect(await db`select 1 from v_products where partner_id = ${partnerId}`).toHaveLength(0)
     expect(await pay(await subscribe(seller))).toBe('succeeded') // repart d'aujourd'hui, pas de l'ancienne date
+    process.env.PAYMENT_MODE = 'live' // passage en réel : les mois payés en test ne comptent plus
+    try {
+      const w = await person(), { placeOrder } = await import('@/lib/orders'), { quoteFor } = await import('@/app/actions')
+      const id = await address(w), [v] = await db`select v.id from product_variants v join products p on p.id = v.product_id where p.partner_id = ${partnerId}`
+      await as(w, () => addToCart({ variantId: v.id, qty: 1 }))
+      const c = await as(w, () => quoteFor(id))
+      expect(await as(w, () => placeOrder(w.id, { key: randomUUID(), addressId: id, modes: { [c.groups[0].key]: 'delivery' }, method: 'wave', expected: c.subtotal + c.groups[0].quote!.fee }))).toEqual({ error: expect.stringContaining('ne prend pas de commande'), refresh: true })
+    } finally { process.env.PAYMENT_MODE = 'sandbox' }
+    const { dropTestSubscriptions } = await import('@/lib/payments/subscriptions')
+    const [kept] = await db`select paid_until from partners where id = ${partnerId}`
+    await dropTestSubscriptions()
+    expect((await db`select paid_until from partners where id = ${partnerId}`)[0].paid_until).toBeNull()
+    await db`update partners set paid_until = ${kept.paid_until} where id = ${partnerId}`
     expect((await db`select paid_until > now() + interval '27 days' as ok from partners where id = ${partnerId}`)[0].ok).toBe(true)
   })
   test('la base refuse un saut de statut', async () => {
