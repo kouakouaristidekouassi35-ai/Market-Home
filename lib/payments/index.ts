@@ -37,12 +37,14 @@ export const openCharges = (provider: string, want: { reference?: string; amount
     union all select id, reference, amount, method, provider, provider_ref, status, user_id, created_at, checked_at from subscriptions where provider = ${provider} and provider_ref is not null and status <> 'succeeded' and created_at > now() - interval '2 days'
   ) c where ${want.reference ? tx`reference = ${want.reference}` : want.amount ? tx`amount = ${want.amount}` : tx`true`}
   ) c order by ${want.amount ? tx`turn, created_at desc` : tx`checked_at nulls first, turn, created_at`} limit 100`)
-/** Rattrape une notification perdue ou en retard : on demande l'état au prestataire. */
+/** Rattrape une notification perdue ou en retard : on demande l'état au prestataire.
+ *  Un même paiement est relu au plus une fois toutes les 10 secondes, quel que soit le nombre de pages ouvertes. */
 export async function recheck(p: Charge) {
   const provider = providers[p.provider]
   if (!provider?.check || !provider.configured()) return
   try {
-    await system((tx) => tx`update ${tx(p.reference.startsWith('MHA') ? 'subscriptions' : 'payments')} set checked_at = now() where id = ${p.id}`)
+    const [mine] = await system((tx) => tx`update ${tx(p.reference.startsWith('MHA') ? 'subscriptions' : 'payments')} set checked_at = now() where id = ${p.id} and (checked_at is null or checked_at < now() - interval '10 seconds') returning id`)
+    if (!mine) return
     const e = await provider.check(p)
     if (e) return await applyEvent(p.provider, e)
   } catch (e) { console.error('Relecture du paiement impossible', p.reference, e) }

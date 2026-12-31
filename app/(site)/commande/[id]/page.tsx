@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { AutoRefresh, Cancel, PayAgain } from '@/components/order-actions'
 import { addressLine, Badge, Items, Steps } from '@/components/order'
 import { Titre } from '@/components/ui/bits'
-import { allow, requireUser } from '@/lib/auth'
+import { requireUser } from '@/lib/auth'
 import { forUser } from '@/lib/db'
 import { METHODS, PAY_STATUS, date, fcfa, minutes, type Method } from '@/lib/format'
 import { readOrders } from '@/lib/order-view'
@@ -18,9 +18,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const { id } = await params
   const u = await requireUser(`/commande/${id}`)
   if (!z.uuid().safeParse(id).success) notFound()
-  const [wait] = await forUser(u.id, (tx) => tx<PaymentRow[]>`select * from payments where checkout_id = ${id} and user_id = ${u.id} and status in ('pending','processing') and provider <> 'sandbox' limit 1`)
-  if (wait && (await allow(`relire:${wait.id}`, 1, 10))) await recheck(wait)
-  await expireOrders()
+  const [[mine], [wait]] = await forUser(u.id, async (tx) => [await tx`select 1 from checkouts where id = ${id} and user_id = ${u.id}`, await tx<PaymentRow[]>`select * from payments where checkout_id = ${id} and user_id = ${u.id} and status in ('pending','processing') and provider <> 'sandbox' limit 1`] as const)
+  if (wait) await recheck(wait)
+  if (mine) await expireOrders({ checkoutId: id })
   const [orders, pays] = await forUser(u.id, async (tx) => [await readOrders(tx, tx`o.checkout_id = ${id} and o.user_id = ${u.id}`), await tx`select * from payments where checkout_id = ${id} and user_id = ${u.id} order by created_at desc`] as const)
   if (!orders.length) notFound()
   const pay = pays[0], due = orders.filter((o) => o.status === 'pending'), live = orders.some((o) => !['delivered', 'cancelled'].includes(o.status))

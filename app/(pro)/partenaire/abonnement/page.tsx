@@ -2,7 +2,7 @@ import { Check, FlaskConical } from 'lucide-react'
 import { AutoRefresh } from '@/components/order-actions'
 import { H1, Table } from '@/components/pro/frame'
 import { Subscribe } from '@/components/pro/subscribe'
-import { allow, requirePartner } from '@/lib/auth'
+import { requirePartner } from '@/lib/auth'
 import { forUser } from '@/lib/db'
 import { METHODS, PAY_STATUS, date, fcfa, type Method } from '@/lib/format'
 import { availableMethods, isLive, recheck } from '@/lib/payments'
@@ -13,7 +13,7 @@ const day = (d: Date) => date(d, { dateStyle: 'long' })
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const u = await requirePartner(), { paiement } = await searchParams
   const [wait] = await forUser(u.id, (tx) => tx<Charge[]>`select * from subscriptions where partner_id = ${u.partnerId} and status in ('pending','processing') and provider <> 'sandbox' limit 1`)
-  if (wait && (await allow(`relire:${wait.id}`, 1, 10))) await recheck(wait)
+  if (wait) await recheck(wait)
   const { p, list } = await forUser(u.id, async (tx) => ({
     p: (await tx`select status, is_house or is_demo as free, paid_until, coalesce(paid_until > now(), false) as active, commission_rate::float as rate, setting('abonnement_vendeur') as price from partners where id = ${u.partnerId}`)[0],
     list: await tx`select * from subscriptions where partner_id = ${u.partnerId} order by created_at desc limit 24`,

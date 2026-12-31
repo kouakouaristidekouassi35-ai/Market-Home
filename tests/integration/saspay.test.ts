@@ -160,3 +160,16 @@ test('une commande payée sans notification n’est pas annulée au bout du dél
   const { expireOrders } = await import('@/lib/orders'); await expireOrders()
   expect(await status(d.order)).toBe('paid')
 })
+test('suivre sa commande n’interroge jamais SasPay pour celles des autres, ni plus d’une fois par 10 secondes', async () => {
+  const { expireOrders } = await import('@/lib/orders'), a = await due(), b = await due()
+  for (const d of [a, b]) await openPayment(d.checkout, d.user, 'wave')
+  await db`update orders set expires_at = now() - interval '1 minute' where id in ${db([a.order, b.order])}`
+  const other = (await row(b.checkout)).provider_ref!, p = await row(a.checkout)
+  const seen = vi.fn(globalThis.fetch); vi.stubGlobal('fetch', seen)
+  await Promise.all(Array.from({ length: 5 }, () => recheck(p)))
+  expect(seen).toHaveBeenCalledTimes(1)
+  await expireOrders({ checkoutId: a.checkout })
+  expect(seen).toHaveBeenCalledTimes(1)
+  expect(seen.mock.calls.flat().join()).not.toContain(other)
+  expect([await status(a.order), await status(b.order)]).toEqual(['cancelled', 'pending'])
+})

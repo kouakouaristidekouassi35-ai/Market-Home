@@ -1,6 +1,7 @@
 import 'server-only'
 import { randomInt } from 'node:crypto'
 import { z } from 'zod'
+import { allow } from './auth'
 import { cartId, cartOwner, readCart } from './cart'
 import { audit, notify, sql, system } from './db'
 import { METHODS, STATUS, phoneCI, type Method, type OrderStatus } from './format'
@@ -30,7 +31,8 @@ export async function placeOrder(userId: string, raw: unknown): Promise<{ url: s
   const parsed = checkoutSchema.safeParse(raw)
   if (!parsed.success) return { error: 'Vérifiez votre commande.' }
   const input = parsed.data
-  await expireOrders(5)
+  // Remise en rayon des retards : une seule vérification par demi-minute pour tout le site
+  if (await allow('retards', 1, 30)) await expireOrders({ max: 5 })
   const owner = await cartOwner()
   let id: string
   try {
@@ -143,9 +145,9 @@ export async function moveOrder(orderId: string, to: OrderStatus, actor: string 
   return {}
 }
 
-/** Libère les stocks des commandes jamais payées. */
-export async function expireOrders(max = 50) {
-  const late = await system((tx) => tx`select id, checkout_id from orders where status = 'pending' and expires_at < now() order by expires_at, id limit ${max}`)
+/** Libère les stocks des commandes jamais payées. Une page client ne traite que sa propre commande : `checkoutId`. */
+export async function expireOrders({ checkoutId, max = 50 }: { checkoutId?: string; max?: number } = {}) {
+  const late = await system((tx) => tx`select id, checkout_id from orders where status = 'pending' and expires_at < now() ${checkoutId ? tx`and checkout_id = ${checkoutId}` : tx``} order by expires_at, id limit ${max}`)
   await recheckCheckouts([...new Set(late.map((o) => o.checkout_id as string))])
   for (const o of late) await moveOrder(o.id, 'cancelled', null, 'Délai de paiement dépassé', { only: ['pending'], otherwise: 'Commande déjà traitée.' })
   return late.length
