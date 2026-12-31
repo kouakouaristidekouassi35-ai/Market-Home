@@ -9,6 +9,7 @@ import { removeRow, saveRow, type Space } from '@/lib/manage'
 import { UploadError, saveDocument, saveImage } from '@/lib/media'
 import { moveOrder } from '@/lib/orders'
 import { settleRefund } from '@/lib/payments'
+import { openTrial, trialReady } from '@/lib/payments/saspay'
 import { openSubscription } from '@/lib/payments/subscriptions'
 import type { State } from './actions'
 
@@ -202,6 +203,20 @@ export async function payPayout(id: string, reference: string): R {
     await audit(tx, u.id, 'reversement.paye', 'payouts', id, { reference })
     return {}
   })
+}
+/** Essai avec du vrai argent, lancé par l'administrateur pour lui-même. */
+export async function trySaspay(_: State, f: FormData): Promise<State> {
+  const u = await requireStaff('*'), email = z.email().safeParse(f.get('email')).data
+  if (!email) return { error: 'Indiquez une adresse email valide.' }
+  if (!trialReady()) return { error: 'La clé SasPay n’est pas renseignée.' }
+  if (!(await allow(`essai:${u.id}`, 5, 3600))) return { error: 'Trop d’essais. Réessayez dans une heure.' }
+  let s: { id: string; url: string }
+  try { s = await openTrial(email, `${process.env.SITE_URL}/admin/paiements`) } catch (e) {
+    console.error('Essai SasPay', e)
+    return { error: `SasPay a refusé l’ouverture : ${String((e as Error).message).slice(0, 300)}`, values: { email } }
+  }
+  await staff(u.id, (tx) => audit(tx, u.id, 'saspay.essai', 'payments', s.id))
+  redirect(s.url)
 }
 /** Supprime tout le catalogue de démonstration et les commandes de test qui s'y rapportent. */
 export async function purgeDemo(): R {

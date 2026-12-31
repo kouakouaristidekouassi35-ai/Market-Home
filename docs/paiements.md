@@ -18,6 +18,7 @@ Un seul compte couvre Wave, Orange Money, MTN et Moov : le client choisit son op
 1. Ouvrir un compte sur https://app.saspay.me, créer le marchand et faire valider le dossier de l'entreprise.
 2. Créer une clé d'API avec le droit PAYIN : `SASPAY_API_KEY`. `sk_test_…` ne fonctionne qu'avec `PAYMENT_MODE=sandbox`, `sk_live_…` qu'avec `PAYMENT_MODE=live`.
 3. Dans Développeur, Webhooks, créer un webhook vers `https://VOTRE-DOMAINE/api/paiements/saspay` pour les événements `transaction.*` : son secret va dans `SASPAY_WEBHOOK_SECRET`. L'adresse doit être publique : la protection Vercel des aperçus bloque les notifications (le site relit alors l'état du paiement quand le client revient).
+   Avant d'ouvrir les paiements, `/admin/paiements` propose à l'administrateur un essai réel de 200 FCFA. Il suffit de `SASPAY_API_KEY`, même en `PAYMENT_MODE=sandbox` ; les visiteurs restent en paiement de test.
 4. **Frais** : activer « Autoriser le choix du mode de frais par l'API », ou régler le compte pour que le client paie les frais. L'exemple de leur documentation est de 2,5 % par encaissement : pris sur le montant, ils dépasseraient la commission de 1 %. Vérifier ses propres taux dans l'espace SasPay.
 
 Les remboursements se font à la main puis se confirment dans `/admin/paiements`. Les reversements aux vendeurs aussi : l'API de versement de SasPay exige une adresse IP fixe.

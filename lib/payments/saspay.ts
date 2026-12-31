@@ -68,3 +68,18 @@ export const saspay: PaymentProvider = {
   refund: async () => 'manual', // aucun remboursement par API dans leur documentation
   async expire(p) { if (p.provider_ref) await api('POST', `/checkout-sessions/${encodeURIComponent(p.provider_ref)}/cancel/`) },
 }
+
+/** Essai réel de l'administrateur : une petite somme, sans lien avec une commande ni un abonnement. Marche même si la boutique est en mode test. */
+export const TRIAL = 200
+export const trialReady = () => !!process.env.SASPAY_API_KEY
+export async function openTrial(email: string, back: string) {
+  const s = await api('POST', '/checkout-sessions/', { amount: `${TRIAL}.00`, currency: 'XOF', country: 'CI', description: 'Essai Market Home', customer_name: 'Essai Market Home', customer_email: email, return_url: back, fee_charge_mode: 'ADD_ON' })
+  if (!s.id || !/^https:\/\//.test(String(s.checkout_url))) throw new Error('SasPay : réponse inattendue')
+  return { id: String(s.id), url: String(s.checkout_url) }
+}
+export async function readTrial(id: string) {
+  const s = await api('GET', `/checkout-sessions/${encodeURIComponent(id)}/status/`)
+  if (s.status !== 'PAID' || !s.transaction_id) return { paid: false as const, status: String(s.status) }
+  const t = await api('GET', `/payments/${encodeURIComponent(String(s.transaction_id))}/verify/`), n = (v: unknown) => (v == null || Number.isNaN(Number(v)) ? null : Number(v))
+  return { paid: t.status === 'SUCCESS', status: String(t.status), amount: n(t.requested_amount), fee: n(t.client_fee), debited: n(t.debited_amount), net: n(t.net_amount) }
+}

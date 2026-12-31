@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { POST as webhook } from '@/app/api/paiements/[provider]/route'
 import { sql } from '@/lib/db'
 import { openPayment, providerFor, recheck } from '@/lib/payments'
+import { openTrial, readTrial, trialReady } from '@/lib/payments/saspay'
 import type { PaymentRow } from '@/lib/payments/types'
 import { ADMIN_URL } from '../db'
 
@@ -28,7 +29,7 @@ beforeEach(() => {
     if (what === 'cancel') { cancelled.push(id); return answer({}) }
     if (kind === 'checkout-sessions') return answer(sessions.get(id))
     const s = [...sessions.values()].find((x) => x.transaction_id === id)!
-    return answer({ status: s.tx, requested_amount: s.requested, currency: 'XOF', network: 'orange_ci' })
+    return answer({ status: s.tx, requested_amount: s.requested, client_fee: '50.00', currency: 'XOF', network: 'orange_ci' })
   })
 })
 afterEach(() => { vi.unstubAllGlobals(); delete process.env.SASPAY_API_KEY; delete process.env.SASPAY_WEBHOOK_SECRET; process.env.PAYMENT_MODE = 'sandbox' })
@@ -111,4 +112,12 @@ test('une clé de test est refusée en mode réel, une clé réelle en mode test
   for (const m of ['wave', 'orange_money', 'mtn_money', 'moov_money'] as const) expect(providerFor(m)?.key).toBe('saspay')
   process.env.PAYMENT_MODE = 'sandbox'
   expect(providerFor('wave')?.key).toBe('sandbox')
+})
+test('essai réel de l’administrateur : possible sans ouvrir les vrais paiements aux visiteurs', async () => {
+  process.env.SASPAY_API_KEY = 'sk_live_x'
+  expect([trialReady(), providerFor('wave')?.key]).toEqual([true, 'sandbox'])
+  const t = await openTrial('a@test.local', 'https://x/admin/paiements')
+  expect(await readTrial(t.id)).toEqual({ paid: false, status: 'PENDING' })
+  Object.assign(sessions.get(t.id)!, { status: 'PAID', transaction_id: randomUUID(), transaction_status: 'SUCCESS' })
+  expect(await readTrial(t.id)).toEqual({ paid: true, status: 'SUCCESS', amount: 200, fee: 50, debited: null, net: null })
 })
