@@ -1,0 +1,36 @@
+import type { Metadata } from 'next'
+import Link from 'next/link'
+import { ArrowRight } from 'lucide-react'
+import { applyPartner } from '@/app/pro-actions'
+import { Field, Form } from '@/components/form'
+import { SelectField, TextField } from '@/components/form-more'
+import { Titre } from '@/components/ui/bits'
+import { Mark } from '@/components/ui/logo'
+import { getUser } from '@/lib/auth'
+import { getCities } from '@/lib/catalog'
+import { PARTNER_TYPES } from '@/lib/format'
+
+export const metadata: Metadata = { title: 'Devenir partenaire', description: 'Supermarchés, épiceries, maquis, restaurants et pâtisseries : vendez en ligne en Côte d’Ivoire avec Market Home.', alternates: { canonical: '/devenir-partenaire' } }
+export default async function Page() {
+  const [u, cities] = await Promise.all([getUser(), getCities()])
+  return (
+    <>
+      <section data-ton="nuit" className="relative isolate overflow-hidden bg-vert text-creme"><Mark className="flotte absolute -right-20 bottom-[-6rem] -z-10 h-[30rem] text-vert-2" /><div className="page pb-16 pt-32 sm:pb-24 sm:pt-44"><Titre className="max-w-[13ch] text-[clamp(2.6rem,8.5vw,6.2rem)]">Votre commerce, ouvert partout.</Titre><p className="entrer mt-5 max-w-lg text-lg text-creme/85" style={{ '--d': '450ms' } as React.CSSProperties}>Vendez vos produits ou vos plats en ligne. Vous gardez la main sur vos prix, vos stocks et vos horaires.</p><a href="#candidature" className="btn btn-orange mt-8">Déposer ma candidature <ArrowRight size={18} /></a></div></section>
+      <div className="lisiere" aria-hidden />
+      <section className="page grid gap-10 py-16 md:grid-cols-3">{[['Votre catalogue', 'Produits, formats, promotions, menus et options : tout se gère depuis un téléphone.'], ['Vos commandes', 'Acceptez, préparez, remettez. Le stock se met à jour tout seul à chaque vente.'], ['Vos revenus', 'Ventes, commissions et reversements sont détaillés commande par commande.']].map(([t, d]) => <div key={t} className="lever border-t-4 border-orange pt-5"><h2 className="text-2xl text-vert">{t}</h2><p className="mt-2 text-gris">{d}</p></div>)}</section>
+      <section id="candidature" className="bg-creme py-16 sm:py-20"><div className="page grid gap-10 lg:grid-cols-[1fr_1.4fr]">
+        <div><h2 className="text-[clamp(1.9rem,4vw,3rem)] text-vert">Candidature</h2><p className="mt-3 text-gris">Chaque dossier est examiné par l’équipe Market Home. Préparez un justificatif : registre du commerce, pièce d’identité ou autorisation sanitaire.</p></div>
+        <div className="surface p-5 sm:p-8">
+          {!u ? <div className="grid justify-items-start gap-4"><p>Créez d’abord votre compte personnel. Il vous servira à suivre votre dossier, puis à gérer votre commerce.</p><Link className="btn" href="/inscription?suite=/devenir-partenaire%23candidature">Créer mon compte</Link><Link className="btn btn-trait" href="/connexion?suite=/devenir-partenaire%23candidature">J’ai déjà un compte</Link></div>
+            : u.partnerId ? <div className="grid justify-items-start gap-4"><p>Votre compte est déjà rattaché à un commerce.</p><Link className="btn" href="/partenaire">Ouvrir mon espace partenaire <ArrowRight size={18} /></Link></div>
+              : <Form action={applyPartner} submit="Envoyer ma candidature">
+                <div className="grid gap-4 sm:grid-cols-2"><Field name="name" label="Nom de l’entreprise" autoComplete="organization" /><SelectField name="type" label="Type d’activité" options={Object.entries(PARTNER_TYPES)} /><Field name="manager_name" label="Responsable" value={u.name} /><Field name="phone" label="Téléphone" type="tel" value={u.phone?.replace('+225', '')} /><Field name="email" label="Email" type="email" value={u.email} /><SelectField name="city_id" label="Ville" options={cities.map((c) => [String(c.id), c.name])} /></div>
+                <Field name="address" label="Adresse" /><TextField name="description" label="Description de l’activité" />
+                <label className="block"><span className="mb-1.5 block font-semibold">Logo <span className="text-sm font-normal text-gris">facultatif</span></span><input type="file" name="logo" accept="image/jpeg,image/png,image/webp" className="max-w-full text-sm file:mr-3 file:min-h-11 file:rounded-full file:border-0 file:bg-vert file:px-5 file:font-semibold file:text-creme" /></label>
+                <label className="block"><span className="mb-1.5 block font-semibold">Justificatifs</span><input type="file" name="documents" multiple required accept="application/pdf,image/jpeg,image/png" className="max-w-full text-sm file:mr-3 file:min-h-11 file:rounded-full file:border-0 file:bg-vert file:px-5 file:font-semibold file:text-creme" /><span className="mt-1 block text-sm text-gris">PDF, JPEG ou PNG, 8 Mo au total. Visibles par l’administration uniquement.</span></label>
+                <label className="flex items-start gap-3 text-sm"><input type="checkbox" name="accept" required className="mt-0.5 h-5 w-5 accent-vert" /><span>J’accepte les <Link className="underline" href="/infos/conditions-partenaires">conditions partenaires</Link>.</span></label>
+              </Form>}
+        </div></div></section>
+    </>
+  )
+}
