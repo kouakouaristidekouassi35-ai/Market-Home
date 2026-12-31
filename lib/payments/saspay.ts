@@ -5,9 +5,11 @@ import { SignatureError, type Charge, type PaymentProvider, type ProviderEvent }
 // D'après https://docs.saspay.me (page de paiement hébergée). Le client y choisit Wave, Orange Money, MTN ou Moov.
 const live = () => process.env.PAYMENT_MODE === 'live'
 type Json = Record<string, unknown>
-async function api(method: 'GET' | 'POST', path: string, body?: object): Promise<Json> {
-  const r = await fetch(`https://api.saspay.me/api/v1${path}`, {
-    method, signal: AbortSignal.timeout(9000), cache: 'no-store', body: body && JSON.stringify(body),
+/** Les clés de test ont leur propre serveur. */
+const host = () => (process.env.SASPAY_API_KEY?.startsWith('sk_test_') ? 'https://sandbox-api.saspay.me' : 'https://api.saspay.me')
+async function api(method: 'GET' | 'POST', path: string, body?: object, wait = 9000): Promise<Json> {
+  const r = await fetch(`${host()}/api/v1${path}`, {
+    method, signal: AbortSignal.timeout(wait), cache: 'no-store', body: body && JSON.stringify(body),
     headers: { Authorization: `Bearer ${process.env.SASPAY_API_KEY}`, 'Content-Type': 'application/json', Accept: 'application/json' },
   })
   const j = (await r.json().catch(() => null)) as Json | null
@@ -16,20 +18,31 @@ async function api(method: 'GET' | 'POST', path: string, body?: object): Promise
 }
 const operator = (n: unknown): Method | undefined => (Object.entries({ wave: 'wave', orange: 'orange_money', mtn: 'mtn_money', moov: 'moov_money' } as const).find(([k]) => String(n ?? '').toLowerCase().includes(k))?.[1])
 
+/** La page de paiement chez SasPay. Son état rapide interroge l'opérateur et peut échouer : la fiche complète prend alors le relais. */
+async function session(id: string): Promise<{ status: string; tx: string | null; raw: Json }> {
+  const path = `/checkout-sessions/${encodeURIComponent(id)}/`
+  try {
+    const s = await api('GET', `${path}status/`)
+    return { status: String(s.status), tx: s.transaction_id ? String(s.transaction_id) : null, raw: s }
+  } catch (first) {
+    const s = await api('GET', path).catch(() => { throw first }), t = s.transaction as Json | string | null | undefined, tx = t && typeof t === 'object' ? t.id : t
+    return { status: String(s.status), tx: tx ? String(tx) : null, raw: s }
+  }
+}
 /** État réel d'un paiement, relu chez SasPay. Rien n'est confirmé sur la seule foi d'une notification. */
 async function read(p: Charge): Promise<{ tx: string | null; event: ProviderEvent | null }> {
   if (!p.provider_ref) return { tx: null, event: null }
-  const s = await api('GET', `/checkout-sessions/${encodeURIComponent(p.provider_ref)}/status/`), tx = s.transaction_id ? String(s.transaction_id) : null
+  const s = await session(p.provider_ref), tx = s.tx
   const base = { reference: p.reference, currency: 'XOF', amount: p.amount }
-  if (s.status === 'PAID' && s.transaction_status === 'SUCCESS' && tx) {
+  if (s.status === 'PAID' && tx) {
     const t = await api('GET', `/payments/${encodeURIComponent(tx)}/verify/`)
     if (t.status !== 'SUCCESS') return { tx, event: null }
     // Montant demandé, hors frais SasPay ajoutés au client
-    return { tx, event: { ...base, eventId: `${tx}:succeeded`, type: 'payment.succeeded', status: 'succeeded', amount: Number(t.requested_amount), currency: String(t.currency), method: operator(t.network), payload: { session: s, transaction: t } } }
+    return { tx, event: { ...base, eventId: `${tx}:succeeded`, type: 'payment.succeeded', status: 'succeeded', amount: Number(t.requested_amount), currency: String(t.currency), method: operator(t.network), payload: { session: s.raw, transaction: t } } }
   }
   // Un essai refusé n'est pas définitif : le client peut recommencer sur la même page tant qu'elle est ouverte
-  if (['CANCELLED', 'EXPIRED', 'FAILED'].includes(String(s.status)))
-    return { tx, event: { ...base, eventId: `${p.provider_ref}:failed`, type: 'payment.failed', status: 'failed', error: 'Paiement non abouti chez SasPay', payload: s } }
+  if (['CANCELLED', 'EXPIRED', 'FAILED'].includes(s.status))
+    return { tx, event: { ...base, eventId: `${p.provider_ref}:failed`, type: 'payment.failed', status: 'failed', error: 'Paiement non abouti chez SasPay', payload: s.raw } }
   return { tx, event: null }
 }
 
@@ -77,9 +90,19 @@ export async function openTrial(email: string, back: string) {
   if (!s.id || !/^https:\/\//.test(String(s.checkout_url))) throw new Error('SasPay : réponse inattendue')
   return { id: String(s.id), url: String(s.checkout_url) }
 }
+const num = (v: unknown) => (v == null || v === '' || Number.isNaN(Number(v)) ? null : Number(v))
 export async function readTrial(id: string) {
-  const s = await api('GET', `/checkout-sessions/${encodeURIComponent(id)}/status/`)
-  if (s.status !== 'PAID' || !s.transaction_id) return { paid: false as const, status: String(s.status) }
-  const t = await api('GET', `/payments/${encodeURIComponent(String(s.transaction_id))}/verify/`), n = (v: unknown) => (v == null || Number.isNaN(Number(v)) ? null : Number(v))
-  return { paid: t.status === 'SUCCESS', status: String(t.status), amount: n(t.requested_amount), fee: n(t.client_fee), debited: n(t.debited_amount), net: n(t.net_amount) }
+  const s = await session(id)
+  if (s.status !== 'PAID' || !s.tx) return { paid: false as const, status: s.status }
+  const t = await api('GET', `/payments/${encodeURIComponent(s.tx)}/verify/`)
+  return { paid: t.status === 'SUCCESS', status: String(t.status), amount: num(t.requested_amount), fee: num(t.client_fee), debited: num(t.debited_amount), net: num(t.net_amount) }
+}
+/** Tarifs d'encaissement du compte en Côte d'Ivoire, tels que SasPay les annonce. */
+export async function readRates() {
+  const all = (await api('GET', '/pricing/my-rates/')) as unknown
+  const list = (Array.isArray(all) ? all : Array.isArray((all as Json)?.results) ? (all as Json).results : []) as Json[]
+  return list.filter((x) => x.country_code === 'CI').map((x) => {
+    const p = (x.payin ?? {}) as { available?: boolean; tiers?: Json[] }
+    return { name: String(x.network_name ?? x.network_code), available: !!p.available, tiers: (p.tiers ?? []).map((t) => ({ percent: num(t.percent), fixed: num(t.fixed), min: num(t.min_amount), max: num(t.max_amount) })) }
+  })
 }

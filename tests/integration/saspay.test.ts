@@ -121,3 +121,12 @@ test('essai réel de l’administrateur : possible sans ouvrir les vrais paiemen
   Object.assign(sessions.get(t.id)!, { status: 'PAID', transaction_id: randomUUID(), transaction_status: 'SUCCESS' })
   expect(await readTrial(t.id)).toEqual({ paid: true, status: 'SUCCESS', amount: 200, fee: 50, debited: null, net: null })
 })
+
+test('un état rapide en panne est relu sur la fiche complète, et l’erreur d’origine reste lisible', async () => {
+  const { id } = await openTrial('a@test.local', 'http://t/'), normal = globalThis.fetch, tx = randomUUID()
+  Object.assign(sessions.get(id)!, { status: 'PAID', transaction_id: tx, transaction: { id: tx } })
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => (url.endsWith('/status/') ? answer({ message: 'opérateur muet' }, 500) : normal(url, init)))
+  expect(await readTrial(id)).toMatchObject({ paid: true, fee: 50 })
+  vi.stubGlobal('fetch', async (url: string) => answer({ message: url.endsWith('/status/') ? 'opérateur muet' : 'autre' }, 500))
+  await expect(readTrial(id)).rejects.toThrow('opérateur muet')
+})
