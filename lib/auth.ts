@@ -93,6 +93,4 @@ export async function requireAgent() {
   const u = await requireUser('/livreur')
   return u.agentId ? { ...u, agentId: u.agentId } : redirect('/compte')
 }
-export function safeNext(v: unknown, fallback = '/compte') {
-  return typeof v === 'string' && /^\/(?![/\\])/.test(v) ? v : fallback
-}
+export { safeNext } from './safe-next'

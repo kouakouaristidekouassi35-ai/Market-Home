@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { getUser } from '@/lib/auth'
+import { can, getUser } from '@/lib/auth'
 import { forUser, sql, staff } from '@/lib/db'
 
 export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -9,7 +9,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
   let priv = false
   if (!m) {
     const u = await getUser()
-    if (u) [m] = await (u.permissions.length ? staff : forUser)(u.id, (tx) => tx`select mime, bytes from media where id = ${id}`)
+    if (u) [m] = await (can(u, 'partners') ? staff : forUser)(u.id, (tx) => tx`select mime, bytes from media where id = ${id}`)
     priv = true
   }
   if (!m) return new Response(null, { status: 404 })
