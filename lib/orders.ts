@@ -92,7 +92,7 @@ export const NEXT: Record<OrderStatus, OrderStatus[]> = {
   ready: ['delivering', 'delivered', 'cancelled'], delivering: ['delivered', 'cancelled'], delivered: [], cancelled: [],
 }
 const SAY: Partial<Record<OrderStatus, string>> = {
-  accepted: 'a été acceptée par le vendeur.', preparing: 'est en préparation.', ready: 'est prête.', delivering: 'est en route vers vous.', delivered: 'a bien été remise. Bon appétit !', cancelled: 'a été annulée.',
+  accepted: 'a été acceptée par le vendeur.', preparing: 'est en préparation.', ready: 'est prête.', delivering: 'est en route vers vous.', delivered: 'a bien été remise. Merci !', cancelled: 'a été annulée.',
 }
 
 /** Change l'état d'une commande. L'appelant a déjà vérifié le droit d'agir sur cette commande. */

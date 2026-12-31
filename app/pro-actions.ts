@@ -164,10 +164,10 @@ export async function moderate(id: string, status: 'published' | 'hidden'): R {
   await staff(u.id, async (tx) => { await tx`update reviews set status = ${status} where id = ${id}`; await audit(tx, u.id, `avis.${status}`, 'reviews', id) })
   return {}
 }
-export async function markRefunded(orderId: string): R {
+export async function markRefunded(id: string): R {
   const u = await requireStaff('finance')
-  if (!uuid(orderId)) return { error: 'Remboursement introuvable.' }
-  await staff(u.id, async (tx) => { await settleRefund(tx, orderId, 'succeeded', null); await audit(tx, u.id, 'remboursement.manuel', 'orders', orderId) })
+  if (!uuid(id)) return { error: 'Remboursement introuvable.' }
+  await staff(u.id, async (tx) => { await settleRefund(tx, id, 'succeeded', null); await audit(tx, u.id, 'remboursement.manuel', 'refunds', id) })
   return {}
 }
 export async function createPayout(partnerId: string): R {
@@ -201,7 +201,7 @@ export async function purgeDemo(): R {
     const ids = (await tx`select id from checkouts c where is_sandbox and exists (select 1 from orders o join partners p on p.id = o.partner_id where o.checkout_id = c.id and (p.is_demo or exists (select 1 from order_items i left join products x on x.id = i.product_id left join meals m on m.id = i.meal_id where i.order_id = o.id and (x.is_demo or m.is_demo))))`).map((r) => r.id as string)
     if (ids.length) {
       await tx`update orders set status = 'cancelled' where checkout_id in ${tx(ids)} and status not in ('delivered','cancelled')`
-      await tx`delete from refunds where order_id in (select id from orders where checkout_id in ${tx(ids)})`
+      await tx`delete from refunds where payment_id in (select id from payments where checkout_id in ${tx(ids)})`
       await tx`delete from orders where checkout_id in ${tx(ids)}`
       await tx`delete from payments where checkout_id in ${tx(ids)}`
       await tx`delete from checkouts where id in ${tx(ids)}`

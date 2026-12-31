@@ -18,23 +18,25 @@ export async function actor(space: Space, r: Resource): Promise<Actor | null> {
   return can(u, r.perm) ? { user: u, partnerId: null, run: (fn) => staff(u.id, fn) } : null
 }
 const raw = (s: string) => sql.unsafe(s)
+/** Un tableau vide serait lu comme une valeur : on le remplace par un fragment vide. */
+const frag = (a: ReturnType<typeof sql>[]) => (a.length ? a : sql``)
 const pk = (r: Resource) => r.pk ?? 'id'
 export const fieldsFor = (r: Resource, a: Actor) => r.fields.filter((f) => !(f.admin && a.partnerId))
 const own = (r: Resource, a: Actor) => (a.partnerId && r.partner !== 'child' ? sql`and t.${sql(r.partner === 'self' ? 'id' : 'partner_id')} = ${a.partnerId}` : sql``)
 
 export async function listRows(tx: Tx, r: Resource, a: Actor, o: { parent?: string; q?: string; page?: number; filters?: Record<string, string> } = {}) {
   const size = r.parent ? 200 : 30
-  const rows = await tx`select t.${sql(pk(r))}::text as _id ${r.cols.map((c, i) => sql`, ${raw(c.sql)} as ${sql(`c${i}`)}`)}, count(*) over()::int as _total
+  const rows = await tx`select t.${sql(pk(r))}::text as _id ${frag(r.cols.map((c, i) => sql`, ${raw(c.sql)} as ${sql(`c${i}`)}`))}, count(*) over()::int as _total
     from ${sql(r.table)} t ${raw(r.from ?? '')} where true ${own(r, a)}
     ${o.parent && r.parent ? sql`and t.${sql(r.parent.fk)}::text = ${o.parent}` : sql``}
     ${o.q && r.search ? sql`and norm(concat_ws(' ', ${raw(r.search.join(', '))})) like '%' || norm(${o.q}) || '%'` : sql``}
-    ${(r.filters ?? []).map((f) => (o.filters?.[f.name] ? sql`and ${raw(f.field)} = ${o.filters[f.name]}` : sql``))}
+    ${frag((r.filters ?? []).map((f) => (o.filters?.[f.name] ? sql`and ${raw(f.field)} = ${o.filters[f.name]}` : sql``)))}
     order by ${raw(r.order)} limit ${size} offset ${((o.page ?? 1) - 1) * size}`
   const total = (rows[0]?._total as number) ?? 0
   return { rows: rows as unknown as Record<string, unknown>[], total, pages: Math.ceil(total / size) }
 }
 export async function getRow(tx: Tx, r: Resource, a: Actor, id: string) {
-  const [row] = await tx`select t.*, t.${sql(pk(r))}::text as _id ${r.fields.filter((f) => f.virtual).map((f) => sql`, ${raw(f.virtual!)} as ${sql(f.name)}`)} from ${sql(r.table)} t where t.${sql(pk(r))}::text = ${id} ${own(r, a)}`
+  const [row] = await tx`select t.*, t.${sql(pk(r))}::text as _id ${frag(r.fields.filter((f) => f.virtual).map((f) => sql`, ${raw(f.virtual!)} as ${sql(f.name)}`))} from ${sql(r.table)} t where t.${sql(pk(r))}::text = ${id} ${own(r, a)}`
   return row as Record<string, unknown> | undefined
 }
 export async function refOptions(tx: Tx, f: Field, a: Actor, only?: string) {

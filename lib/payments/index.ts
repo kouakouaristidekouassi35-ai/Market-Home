@@ -97,24 +97,19 @@ export async function applyEvent(providerKey: string, e: ProviderEvent): Promise
 
 /** Rembourse tout ou partie. Si le prestataire ne le permet pas par API, la demande reste « à traiter » dans l'administration. */
 export async function refundPayment(p: PaymentRow, amount: number, orderId?: string) {
-  if (orderId) {
-    const [fresh] = await system((tx) => tx`insert into refunds(payment_id, order_id, amount) values (${p.id}, ${orderId}, ${amount}) on conflict (order_id) do nothing returning id`)
-    if (!fresh) return
-  }
+  const [r] = await system((tx) => tx`insert into refunds(payment_id, order_id, amount) values (${p.id}, ${orderId ?? null}, ${amount}) on conflict do nothing returning id`)
+  if (!r) return
   let status = 'pending', error: string | null = null
   try {
     if ((await providers[p.provider].refund(p, amount)) === 'done') status = 'succeeded'
     else error = 'Remboursement à effectuer depuis l’espace marchand du prestataire'
   } catch (e) { status = 'failed'; error = String(e).slice(0, 500) }
-  await system(async (tx) => {
-    if (orderId) await settleRefund(tx, orderId, status, error)
-    else await audit(tx, null, `remboursement.double_paiement.${status}`, 'payments', p.id, { amount, error })
-  })
+  await system((tx) => settleRefund(tx, r.id, status, error))
 }
-export async function settleRefund(tx: Tx, orderId: string, status: string, error: string | null) {
-  const [r] = await tx`update refunds set status = ${status}, error = ${error} where order_id = ${orderId} and status <> 'succeeded' returning *`
+export async function settleRefund(tx: Tx, refundId: string, status: string, error: string | null) {
+  const [r] = await tx`update refunds set status = ${status}, error = ${error} where id = ${refundId} and status <> 'succeeded' returning *`
   if (!r || status !== 'succeeded') return
-  const [p] = await tx`update payments set refunded = refunded + ${r.amount}, status = case when refunded + ${r.amount} >= amount then 'refunded' else 'partially_refunded' end::payment_status, updated_at = now()
+  const [p] = await tx`update payments set refunded = refunded + ${r.amount}, status = case when ${!r.order_id} then status when refunded + ${r.amount} >= amount then 'refunded' else 'partially_refunded' end::payment_status, updated_at = now()
     where id = ${r.payment_id} returning user_id, checkout_id`
   await notify(tx, p.user_id, 'Remboursement effectué', `${r.amount.toLocaleString('fr-FR')} FCFA vous ont été remboursés.`, `/commande/${p.checkout_id}`)
 }
