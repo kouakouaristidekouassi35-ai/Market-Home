@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="fr" class="CLASSE">
+<head>
+<meta charset="utf-8">
+<title>Market Home</title>
+<meta name="claude:search" content="Démonstration interactive de Market Home, une place de marché ivoirienne à trois univers : Market Place (boutiques et produits), Mark Food (restaurants et repas) et Service (services numériques). On parcourt les catalogues, les fiches et un panier de démonstration, avec une scène 3D animée, un décor vert émeraude et des cartes de verre.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="site.css">
+<style>
+.note-demo{position:relative;z-index:1;background:#041a12;color:#d6eadf;font-size:.9rem;line-height:1.5;padding:.9rem 1rem 6.5rem;text-align:center}
+.note-demo a{color:#d3fb7d;text-decoration:underline;text-underline-offset:3px}
+@media(min-width:768px){.note-demo{padding-bottom:1rem}}
+#panneaux dialog::backdrop{background:rgb(6 32 22/.6);backdrop-filter:blur(10px)}
+.envoi{position:fixed;inset:0;z-index:95;display:grid;place-content:center;justify-items:center;gap:1rem;color:#fff;pointer-events:none}
+.envoi img{width:16rem;height:auto}
+.envoi b{font:600 1.9rem var(--font-titre);letter-spacing:-.03em}
+</style>
+</head>
+<body class="min-h-full">
+<div id="vue"><!--VUE--></div>
+<p class="note-demo">Démonstration du nouveau design, avec un catalogue de démonstration. Comptes, commandes et paiements de test fonctionnent dans <a href="https://market-home-apercu.vercel.app" target="_blank" rel="noopener">l’aperçu complet</a>.</p>
+<div id="panneaux"></div>
+<div id="toast" aria-live="polite" class="toasts pointer-events-none fixed inset-x-0 bottom-24 z-[80] grid justify-items-center px-4 md:bottom-8"></div>
+<script src="site.js"></script>
+</body>
+</html>

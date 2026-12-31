@@ -139,9 +139,9 @@ body:has(main > [data-u='service']) { --sol: #04120d; }
   .scene-textes { position: relative; margin-top: -100vh; margin-top: -100lvh; }
   .scene-image { position: absolute; transition: opacity 0.7s, transform 1s var(--ease-sortie); opacity: 0; transform: translateY(6%) scale(0.92); }
   .scene[data-e='0'] .scene-image:nth-of-type(1), .scene[data-e='1'] .scene-image:nth-of-type(2), .scene[data-e='2'] .scene-image:nth-of-type(3), .scene[data-e='3'] .scene-image:nth-of-type(4) { opacity: 1; transform: none; }
-  .scene[data-prete] .scene-image { opacity: 0 !important; }
+  .scene[data-prete] .scene-image { opacity: 0 !important; transition-duration: 0.28s; }
   .scene canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; opacity: 0; transition: opacity 0.9s; }
-  .scene[data-prete] canvas { opacity: 1; }
+  .scene[data-prete] canvas { opacity: 1; transition: opacity 0.6s 0.24s; }
 
   /* Objets du Service : feuilles de verre empilées en profondeur */
   .objet { position: relative; transform-style: preserve-3d; transform: rotateX(calc(16deg + var(--rx, 0deg) * 1.6)) rotateY(calc(-26deg + var(--ry, 0deg) * 1.8)); transition: transform 0.6s var(--ease-sortie); }
@@ -201,3 +201,6 @@ html[data-intro]::before { content: ''; position: fixed; inset: 0; z-index: 99; 
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
+
+/* Sur une fiche, la barre d'achat occupe le bas : le message passe au-dessus */
+@media (max-width: 767px) { body:has(main form.contents) .toasts { bottom: 10.5rem; } }

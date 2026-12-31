@@ -37,7 +37,7 @@ export function creer(canvas: HTMLCanvasElement, o: Options) {
   const dust = new Points(pg, new PointsMaterial({ color: '#eaffd0', size: 0.035, transparent: true, opacity: 0.6, depthWrite: false }))
   if (!o.fige) scene.add(dust)
 
-  let cible = 0, cur = 0, mx = 0, my = 0, cx = 0, cy = 0, raf = 0, last = 0, lent = 0, vues = 0, entree = o.fige ? 1 : 0
+  let cible = 0, cur = 0, mx = 0, my = 0, cx = 0, cy = 0, raf = 0, last = 0, lent = 0, vues = 0, entree = o.fige ? 1 : 0.82
   const taille = () => {
     const w = canvas.clientWidth || 1, h = canvas.clientHeight || 1, large = w / h > 1
     renderer.setSize(w, h, false)
