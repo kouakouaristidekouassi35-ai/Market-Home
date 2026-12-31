@@ -7,6 +7,7 @@ test('demande de devis : le client écrit, l’équipe répond, le client voit l
   const [client, admin, autre] = await Promise.all([open(), open(), open()])
   await signup(client, 'Awa Projet', '0103030303')
   await client.goto('/services'); await client.locator('main a[href="/services/site-vitrine"]').first().click()
+  await expect(client).toHaveURL(/site-vitrine$/, { timeout: 15000 })
   await client.getByRole('link', { name: 'Demander un devis' }).first().click()
   await expect(client.locator('select[name=service]')).not.toHaveValue('')
   await client.locator('input[name=name]').fill('Awa Projet')
