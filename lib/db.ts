@@ -1,11 +1,12 @@
 import postgres, { type TransactionSql } from 'postgres'
+import { siteUrl } from './db-url'
 
 const g = globalThis as unknown as { __sql?: postgres.Sql }
 /** Connexion au rôle limité. Hors `system`, `staff` ou `forUser`, seules les données publiques sont lisibles. */
-export const sql = (g.__sql ??= postgres(process.env.DATABASE_URL ?? '', {
+export const sql = (g.__sql ??= postgres(siteUrl(), {
   max: Number(process.env.DB_POOL ?? 10),
   idle_timeout: 30,
-  prepare: process.env.DB_PREPARE !== 'non', // « non » derrière un pooler transactionnel (Supabase, port 6543)
+  prepare: process.env.DB_PREPARE !== 'non', // « non » derrière un pooler transactionnel (Neon, Supabase port 6543)
   onnotice: () => {},
 }))
 

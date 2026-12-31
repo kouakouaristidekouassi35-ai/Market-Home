@@ -12,6 +12,7 @@
     "db:migrate": "tsx --env-file-if-exists=.env.local db/migrate.ts",
     "db:seed": "tsx --env-file-if-exists=.env.local db/seed-reference.ts",
     "db:demo": "tsx --env-file-if-exists=.env.local db/seed-demo.ts",
+    "db:apercu": "tsx --env-file-if-exists=.env.local db/apercu.ts",
     "test": "vitest run",
     "test:e2e": "playwright test"
   },

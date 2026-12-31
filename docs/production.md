@@ -7,6 +7,10 @@
 5. **Tâche planifiée** : toutes les 5 minutes, `GET /api/cron/expiration` avec l'en-tête `Authorization: Bearer CRON_SECRET`. Elle libère les stocks des paniers non payés.
 6. Suivre `docs/paiements.md`.
 
+## Aperçu sur Vercel et Neon
+
+Relier une base Neon au projet Vercel suffit : elle fournit `DATABASE_URL` et `DATABASE_URL_UNPOOLED`. Ajouter `APP_DB_PASSWORD`, `DB_PREPARE=non`, `DB_POOL=3`, `SITE_URL`, `PAYMENT_MODE=sandbox`, `SANDBOX_WEBHOOK_SECRET`, `CRON_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, avec la commande de compilation `npm run db:apercu && npm run build`. Le site remplace toujours le compte propriétaire par `mh_app`. `vercel.json` lance la tâche planifiée une fois par heure, pour laisser la base gratuite se mettre en veille ; passer à 5 minutes en production.
+
 ## Sauvegardes
 
 Les images et justificatifs sont dans la base : la sauvegarder suffit.
