@@ -1,4 +1,4 @@
-import { expect, test, type Browser } from '@playwright/test'
+import { expect, test, type Browser, type Page } from '@playwright/test'
 import { login, quiet, signup } from './outils'
 
 const open = async (browser: Browser) => { const c = await browser.newContext(); const p = await c.newPage(); await quiet(p); return p }
@@ -110,6 +110,14 @@ test('de l’inscription à l’avis, avec un vendeur, un livreur et l’adminis
     await box.fill(code)
     await driver.getByRole('button', { name: 'Confirmer la livraison' }).click()
     await expect(driver.getByText('Aucune livraison en cours.')).toBeVisible()
+  })
+  await test.step('aucun écran privé ne déborde sur téléphone', async () => {
+    const fits = async (p: Page, paths: string[]) => { for (const x of paths) { expect((await p.goto(x))!.status(), x).toBe(200); expect(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), x).toBeLessThanOrEqual(0) } }
+    await Promise.all([
+      fits(client, [order, ...['', '/commandes', '/adresses', '/favoris', '/avis', '/paiements', '/notifications', '/profil'].map((x) => `/compte${x}`)]),
+      fits(seller, ['', '/commandes', '/commandes?vue=historique', '/finances', '/gerer/produits', '/gerer/promotions', '/gerer/zones-desservies', '/gerer/partenaires'].map((x) => `/partenaire${x}`)),
+      fits(driver, ['/livreur', '/livreur?vue=historique']),
+    ])
   })
   await test.step('le client donne son avis', async () => {
     await client.goto(order)

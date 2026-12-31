@@ -62,7 +62,7 @@ export async function seedDemo(url: string) {
       const pid = house_ ? house.id : (await tx`insert into partners ${tx({ slug: slugify(r.n), name: r.n, type: r.k === 'sn' ? 'fast_food' : 'restaurant', status: 'approved', is_demo: true, city_id: abj.id,
         address: `Adresse de démonstration, ${r.zone}`, description: r.d, commission_rate: 15, prep_min: r.prep[0], approved_at: new Date() })} returning id`)[0].id
       if (!house_) await cover(pid)
-      const [x] = await tx`insert into restaurants ${tx({ partner_id: pid, slug: slugify(r.n), name: r.n, tagline: r.t, description: r.d, cover_id: await photo(r.cover), prep_min: r.prep[0], prep_max: r.prep[1], is_featured: house_ })} returning id`
+      const [x] = await tx`insert into restaurants ${tx({ partner_id: pid, slug: slugify(r.n), name: r.n, tagline: r.t, description: r.d, cover_id: (await photo(r.cover)) ?? (await photo(r.alt)), prep_min: r.prep[0], prep_max: r.prep[1], is_featured: house_ })} returning id`
       for (let d = 0; d < 7; d++) await tx`insert into restaurant_hours(restaurant_id, weekday, opens, closes) values (${x.id}, ${d}, ${r.h[0]}, ${r.h[1]})`
       rest.set(r.k, { id: x.id, partner: pid })
     }
@@ -75,6 +75,10 @@ export async function seedDemo(url: string) {
       }
       if (x.promo) await tx`insert into promotions ${tx({ partner_id: r.partner, name: `${x.n} -${x.promo} %`, meal_id: m.id, percent: x.promo, is_demo: true })}`
     }
+    // Une catégorie sans image prend celle d'un de ses articles
+    await tx`update categories c set image_id = coalesce(
+        (select i.media_id from products p join product_images i on i.product_id = p.id where p.category_id = c.id and p.is_demo order by p.is_featured desc, p.created_at limit 1),
+        (select m.image_id from meals m where m.category_id = c.id and m.is_demo and m.image_id is not null order by m.is_featured desc limit 1)) where image_id is null`
     console.log(`✓ démonstration : ${PRODUCTS.length} produits, ${MEALS.length} plats, ${[...photos.values()].filter(Boolean).length} photos`)
   })
   await sql.end()

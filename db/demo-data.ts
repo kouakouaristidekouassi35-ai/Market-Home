@@ -51,10 +51,10 @@ export const PRODUCTS: { n: string; c: string; v: V[]; d: string; o?: string; lo
   { n: 'Café robusta en grains', c: 'produits-locaux', p: 'cafe', o: 'Man', local: 1, s: 'e', v: [['250 g', 'paquet', 1, 2200, 31]], d: 'Torréfaction moyenne, corsé.' },
 ]
 export const RESTAURANTS = [
-  { k: 'mf', n: 'Cuisine MarkFood', house: 1, t: 'La table de Market Home', zone: 'Cocody', d: 'Les plats préparés par Market Home.', prep: [25, 40], cover: 'kedjenou', h: ['10:00', '22:30'] },
-  { k: 'mq', n: 'Maquis Démo Cocody', t: 'Braisés et grillades', zone: 'Cocody', d: 'Établissement fictif, créé pour montrer une fiche restaurant complète.', prep: [30, 50], cover: 'poisson-braise', h: ['11:00', '01:00'] },
-  { k: 'gb', n: 'Garbadrome Démo Yopougon', t: 'Garba du matin au soir', zone: 'Yopougon', d: 'Établissement fictif, créé pour montrer une fiche restaurant complète.', prep: [10, 20], cover: 'garba', h: ['07:00', '21:00'] },
-  { k: 'sn', n: 'Snack Démo Plateau', t: 'Burgers, pizzas et sandwichs', zone: 'Plateau', d: 'Établissement fictif, créé pour montrer une fiche restaurant complète.', prep: [15, 30], cover: 'burger', h: ['10:00', '23:00'] },
+  { k: 'mf', n: 'Cuisine MarkFood', house: 1, t: 'La table de Market Home', zone: 'Cocody', d: 'Les plats préparés par Market Home.', prep: [25, 40], cover: 'kedjenou', alt: 'bissap', h: ['10:00', '22:30'] },
+  { k: 'mq', n: 'Maquis Démo Cocody', t: 'Braisés et grillades', zone: 'Cocody', d: 'Établissement fictif, créé pour montrer une fiche restaurant complète.', prep: [30, 50], cover: 'poisson-braise', alt: 'brochettes', h: ['11:00', '01:00'] },
+  { k: 'gb', n: 'Garbadrome Démo Yopougon', t: 'Garba du matin au soir', zone: 'Yopougon', d: 'Établissement fictif, créé pour montrer une fiche restaurant complète.', prep: [10, 20], cover: 'garba', alt: 'alloco', h: ['07:00', '21:00'] },
+  { k: 'sn', n: 'Snack Démo Plateau', t: 'Burgers, pizzas et sandwichs', zone: 'Plateau', d: 'Établissement fictif, créé pour montrer une fiche restaurant complète.', prep: [15, 30], cover: 'burger', alt: 'pizza', h: ['10:00', '23:00'] },
 ] as const
 type O = [name: string, kind: 'option' | 'side', min: number, max: number, values: [string, number][]]
 const PIMENT: O = ['Piment', 'option', 1, 1, [['Sans piment', 0], ['Un peu', 0], ['Bien relevé', 0]]]

@@ -10,7 +10,7 @@ export default async function Page() {
   return (
     <div className="space-y-8">
       <section><h1 className="mb-4 text-3xl text-vert">En cours</h1>{live.length ? <OrderList list={live} href={(o) => `/commande/${o.checkout_id}`} /> : <Vide titre="Aucune commande en cours" action={<Link href="/food" className="btn">Une petite faim ?</Link>} />}</section>
-      <ul className="grid gap-3 sm:grid-cols-3">{([['/compte/commandes', n.orders, 'commandes'], ['/compte/favoris', n.favs, 'favoris'], ['/compte/adresses', n.addrs, 'adresses']] as const).map(([h, v, l]) => <li key={h}><Link href={h} className="surface block p-5 transition active:scale-95"><b className="prix block text-3xl text-vert">{v}</b>{l}</Link></li>)}</ul>
+      <ul className="grid gap-3 sm:grid-cols-3">{([['/compte/commandes', n.orders, n.orders > 1 ? 'commandes' : 'commande'], ['/compte/favoris', n.favs, n.favs > 1 ? 'favoris' : 'favori'], ['/compte/adresses', n.addrs, n.addrs > 1 ? 'adresses' : 'adresse']] as const).map(([h, v, l]) => <li key={h}><Link href={h} className="surface block p-5 transition active:scale-95"><b className="prix block text-3xl text-vert">{v}</b>{l}</Link></li>)}</ul>
     </div>
   )
 }
