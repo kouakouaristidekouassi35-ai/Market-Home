@@ -8,6 +8,7 @@ import { Vide } from '@/components/ui/bits'
 import { Tete } from '@/components/tete'
 import { getCategories, getPlace, listMeals, listRestaurants } from '@/lib/catalog'
 import { favorites } from '@/lib/customer'
+import { objetDe } from '@/lib/objets'
 import { readFilters, type SP } from '@/lib/params'
 
 export async function generateMetadata({ searchParams }: { searchParams: SP }): Promise<Metadata> {
@@ -23,7 +24,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
   const plain = !f.cat && !f.q && f.page === 1
   return (
     <>
-      <Tete key={cat?.slug} u="food" photo="braises" titre={cat ? cat.name : 'À table'} texte={cat?.description ?? 'Plats ivoiriens, grillades et envies d’ailleurs, préparés près de chez vous.'} place={place && (place.commune?.name ?? place.city.name)} />
+      <Tete key={cat?.slug} u="food" objet={`objets/${objetDe(cat?.slug) ?? 'poulet-riz'}`} titre={cat ? cat.name : 'À table'} texte={cat?.description ?? 'Plats ivoiriens, grillades et envies d’ailleurs, préparés près de chez vous.'} place={place && (place.commune?.name ?? place.city.name)} />
       <div className="page pt-6">
         <Suspense><Filters cats={cats.filter((c) => c.count > 0)} total={total} noun={['plat', 'plats']} sorts={[['', 'Sélection'], ['prix', 'Prix croissant'], ['prix-desc', 'Prix décroissant'], ['rapide', 'Les plus rapides']]} toggles={[['ouvert', 'Ouvert maintenant'], ['promo', 'En promotion']]}>
           {items.length ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">{items.map((p) => <MealCard key={p.id} p={p} fav={favs.has(p.id)} />)}</div>

@@ -47,14 +47,24 @@ test('trois univers, chacun sa navigation, et aucune barre basse sur l’accueil
   await quiet(page); await page.goto('/')
   const barre = page.getByRole('navigation', { name: /^Rapide/ })
   await expect(barre).toHaveCount(0)
-  for (const [k, onglet, url, lien] of [['market', 'Market Place', '/supermarket', 'Boutiques'], ['food', 'Mark Food', '/food', 'Restaurants'], ['service', 'Service', '/services', 'Devis']]) {
+  for (const [k, nom, url, lien] of [['market', /rayons$/, '/supermarket', 'Boutiques'], ['food', 'Mark Food', '/food', 'Restaurants'], ['service', 'Service', '/services', 'Devis']]) {
     await page.goto('/')
-    await expect(async () => { await page.getByRole('tab', { name: onglet }).click(); await expect(page.getByRole('tabpanel', { name: onglet })).toBeVisible({ timeout: 500 }) }).toPass({ timeout: 10000 })
-    await expect(page.getByRole('tabpanel')).toHaveCount(1)
+    await expect(page.getByRole('main').getByRole('link', { name: nom, exact: true })).toBeVisible()
     await page.locator(`main a[data-univers="${k}"]`).first().click()
     await expect(page).toHaveURL(new RegExp(`${url}$`), { timeout: 15000 })
     if (info.project.name === 'telephone') await expect(barre.getByRole('link', { name: lien })).toBeVisible()
   }
+})
+test('accueil : la recherche mène aux résultats, chaque rayon à sa page', async ({ page }) => {
+  await quiet(page); await page.goto('/')
+  const champ = page.getByRole('search').getByRole('searchbox')
+  await champ.fill('riz'); await champ.press('Enter')
+  await expect(page).toHaveURL(/\/recherche\?q=riz$/, { timeout: 15000 })
+  await page.goto('/')
+  await expect(page.locator('.rayon a')).toHaveCount(8)
+  await page.getByRole('link', { name: 'Fruits', exact: true }).click()
+  await expect(page).toHaveURL(/supermarket\?cat=fruits$/, { timeout: 15000 })
+  await expect(page.getByRole('heading', { level: 1, name: 'Fruits' })).toBeVisible()
 })
 test('page inconnue', async ({ page }) => { const r = await page.goto('/nexiste-pas'); expect(r!.status()).toBe(404); await expect(page.getByRole('heading').first()).toBeVisible() })
 test('administration : chaque écran', async ({ page }) => {

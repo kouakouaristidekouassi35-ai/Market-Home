@@ -1,20 +1,23 @@
 import Image from 'next/image'
+import Form from 'next/form'
 import Link from 'next/link'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, Search } from 'lucide-react'
 import { ArticleSimple } from '@/components/cards'
-
 import { Etal } from '@/components/etal'
 import { Fete, Voeux } from '@/components/fete'
-import { Loupe } from '@/components/shell'
+import { Sac } from '@/components/sac'
+import { PlaceChip } from '@/components/shell'
+import { Titre } from '@/components/ui/bits'
 import { Photo } from '@/components/ui/photo'
-import { Vitrine } from '@/components/vitrine'
 import { getUser } from '@/lib/auth'
 import { getBanners, getCategories, getPlace, getSaison, listMeals, listProducts, listServices } from '@/lib/catalog'
 import { forUser } from '@/lib/db'
 import { FAMILIES, fcfa, minutes } from '@/lib/format'
+import { MOSAIQUE, TAILLES } from '@/lib/objets'
 import { jsonLd } from '@/lib/seo'
+import { UNIVERS } from '@/lib/univers'
 
-/** Accueil : une affiche par univers, et une feuille blanche posée dessus avec les atouts, les catégories et les articles. */
+/** Accueil : le sac de la marque et la recherche, la mosaïque des rayons, les deux autres univers, puis les articles en vente. */
 export default async function Home() {
   const [products, meals, banners, place, user, rayons, plats, services, saison] = await Promise.all([listProducts({ limit: 60 }), listMeals({ limit: 60 }), getBanners('accueil'), getPlace(), getUser(), getCategories('supermarket'), getCategories('food'), listServices(), getSaison()])
   const suivies = user ? (await forUser(user.id, (tx) => tx`select count(*)::int as n from orders where user_id = ${user.id} and status not in ('delivered', 'cancelled')`))[0].n as number : 0
@@ -26,23 +29,44 @@ export default async function Home() {
   const produits = ranger(products.items, (p) => p.total_stock === 0), repas = ranger(meals.items, (p) => !p.is_available || !p.is_open)
   // Une catégorie n'apparaît que si elle a des articles à montrer ici
   const pleines = (cats: { slug: string; name: string }[], l: { category_slug: string }[]) => cats.filter((c) => l.some((x) => x.category_slug === c.slug)).map(({ slug, name }) => ({ slug, name }))
+  const tuiles = MOSAIQUE.flatMap(([slug, fond, photos]) => { const cat = rayons.find((c) => c.slug === slug); return cat ? [{ cat, fond, photos }] : [] }).slice(0, 5)
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd({ '@type': 'WebSite', name: 'Market Home', url: process.env.SITE_URL, inLanguage: 'fr-CI', potentialAction: { '@type': 'SearchAction', target: `${process.env.SITE_URL}/recherche?q={q}`, 'query-input': 'required name=q' } }) }} />
-      <Vitrine lumiere={saison && <Fete s={saison} place="lumiere" />} objet={saison && <Fete s={saison} place="objet" />} voeux={saison && <Voeux s={saison} />}
-        market={<Feuille suivies={suivies}>
-          {produits.length > 0 ? <Etal titre="Au marché" href="/supermarket" base="/supermarket" cats={pleines(rayons, produits)} articles={produits.map((p, i) => ({ cle: p.id, cat: p.category_slug, el: <ArticleSimple i={i % 8} href={`/supermarket/${p.slug}`} nom={p.name} photo={p.image_id} demo={p.is_demo} detail={p.variants > 1 ? `${p.variants} formats` : p.variant_label} prix={p} des={p.variants > 1} choix={p.variants > 1} variantId={p.variant_id} off={p.total_stock === 0} /> }))} />
-            : <Depart ville={place?.city.name} cartes={[['/devenir-partenaire', 'vendeuse', 'Ouvrir ma boutique', 'Compte gratuit'], ['/food', 'braises', 'Mark Food', 'Plats et restaurants'], ['/services', 'designer', 'Service', 'Sites, logos, vidéos'], ['/infos/aide', 'sac', 'Comment ça marche', 'Centre d’aide']]} />}
-        </Feuille>}
-        food={<Feuille suivies={suivies}>
-          {repas.length > 0 ? <Etal titre="À table" href="/food" base="/food" cats={pleines(plats, repas)} articles={repas.map((p, i) => ({ cle: p.id, cat: p.category_slug, el: <ArticleSimple i={i % 8} href={`/food/plats/${p.slug}`} nom={p.name} photo={p.image_id} demo={p.is_demo} detail={p.is_open ? minutes(p.prep_min) : 'Restaurant fermé'} prix={p} choix={p.has_options} mealId={p.id} off={!p.is_available || !p.is_open} /> }))} />
-            : <Depart ville={place?.city.name} cartes={[['/devenir-partenaire', 'grill', 'Inscrire mon restaurant', 'Compte gratuit'], ['/supermarket', 'etal', 'Market Place', 'Boutiques et produits'], ['/services', 'designer', 'Service', 'Sites, logos, vidéos'], ['/infos/aide', 'sac', 'Comment ça marche', 'Centre d’aide']]} />}
-        </Feuille>}
-        service={<Feuille suivies={suivies}>
-          {services.length > 0 ? <Etal titre="Nos prestations" href="/services" cats={Object.entries(FAMILIES).filter(([k]) => services.some((s) => s.family === k)).map(([slug, name]) => ({ slug, name }))} articles={services.map((s, i) => ({ cle: s.id, cat: s.family, el: <Tuile i={i % 8} href={`/services/${s.slug}`} photo={`s-${s.shape}`} nom={s.name} detail={s.price_from ? `Dès ${fcfa(s.price_from)}` : 'Sur devis'} /> }))} />
-            : <Depart cartes={[['/services/devis', 'designer', 'Demander un devis', 'Décrivez votre projet'], ['/supermarket', 'etal', 'Market Place', 'Boutiques et produits'], ['/food', 'braises', 'Mark Food', 'Plats et restaurants'], ['/devenir-partenaire', 'vendeuse', 'Ouvrir ma boutique', 'Compte gratuit']]} />}
-        </Feuille>}
-      />
+      <section data-ton="nuit" data-ciel="market" className="ciel ciel-accueil">
+        {saison && <Fete s={saison} place="lumiere" />}
+        <div className="page relative flex h-full flex-col pb-5 pt-22 lg:justify-center lg:pb-0 lg:pt-20">
+          <div className="entrer sm:hidden"><PlaceChip label={place && (place.commune?.name ?? place.city.name)} dark /></div>
+          <Titre className="titre-accueil">On cuisine quoi aujourd’hui ?</Titre>
+          {saison && <Voeux s={saison} />}
+          <Sac className="sac-accueil">{saison && <Fete s={saison} place="objet" />}</Sac>
+          <Form action="/recherche" role="search" className="recherche entrer" style={{ '--d': '450ms' } as React.CSSProperties}>
+            <Search size={21} aria-hidden /><input name="q" type="search" required enterKeyHint="search" placeholder="Chercher un produit" aria-label="Rechercher un produit, un plat ou un service" /><button aria-label="Lancer la recherche"><ArrowRight size={21} /></button>
+          </Form>
+        </div>
+      </section>
+
+      <section className="page pt-7 lg:pt-14">
+        {suivies > 0 && <Link href="/compte/commandes" className="surface mb-5 flex min-h-14 items-center justify-between gap-3 px-5 font-bold text-vert"><span>{suivies > 1 ? `${suivies} commandes en cours` : 'Une commande en cours'}</span><ArrowRight size={19} /></Link>}
+        <div className="mb-2.5 flex items-center justify-between gap-4 lg:mb-6"><h2 className="titre-rayon">Rayons</h2><Link href="/supermarket" className="inline-flex min-h-11 items-center font-bold text-emeraude">Tout voir</Link></div>
+        <div className="mosaique">
+          {tuiles.map(({ cat, fond, photos }, i) => (
+            <article key={cat.slug} className={`rayon fond-${fond} surgir`} style={{ '--i': i } as React.CSSProperties}>
+              {photos.map(([p, style]) => <Image key={p} src={`/objets/${p}.webp`} alt="" width={TAILLES[p][0]} height={TAILLES[p][1]} sizes="(min-width: 1024px) 20rem, 40vw" style={style} />)}
+              <h3><Link href={`/supermarket?cat=${cat.slug}`} className="after:absolute after:inset-0 after:content-['']">{cat.name}</Link></h3>
+              {cat.count > 0 && <p>{cat.count} {cat.count > 1 ? 'produits' : 'produit'}</p>}
+            </article>
+          ))}
+          <article className="rayon rayon-tous surgir" style={{ '--i': tuiles.length } as React.CSSProperties}><h3><Link href="/supermarket" data-univers="market" className="after:absolute after:inset-0 after:content-['']">{rayons.length} rayons</Link></h3><ArrowRight size={26} aria-hidden /></article>
+          {(['food', 'service'] as const).map((k, i) => (
+            <article key={k} className="rayon rayon-univers surgir" style={{ '--i': tuiles.length + 1 + i } as React.CSSProperties}><Image src={`/photos/${k === 'food' ? 'braises' : 'v-service'}.webp`} alt="" fill sizes="(min-width: 1024px) 40rem, 46vw" style={{ '--oy': k === 'food' ? '60%' : '22%' } as React.CSSProperties} /><h3><Link href={UNIVERS[k].href} data-univers={k} className="after:absolute after:inset-0 after:content-['']">{UNIVERS[k].name}</Link></h3></article>
+          ))}
+        </div>
+      </section>
+
+      {produits.length > 0 && <div className="page pt-10 lg:pt-20"><Etal titre="Au marché" href="/supermarket" base="/supermarket" cats={pleines(rayons, produits)} articles={produits.map((p, i) => ({ cle: p.id, cat: p.category_slug, el: <ArticleSimple i={i % 8} href={`/supermarket/${p.slug}`} nom={p.name} photo={p.image_id} demo={p.is_demo} detail={p.variants > 1 ? `${p.variants} formats` : p.variant_label} prix={p} des={p.variants > 1} choix={p.variants > 1} variantId={p.variant_id} off={p.total_stock === 0} /> }))} /></div>}
+      {repas.length > 0 && <div className="page pt-10 lg:pt-20"><Etal titre="À table" href="/food" base="/food" cats={pleines(plats, repas)} articles={repas.map((p, i) => ({ cle: p.id, cat: p.category_slug, el: <ArticleSimple i={i % 8} href={`/food/plats/${p.slug}`} nom={p.name} photo={p.image_id} demo={p.is_demo} detail={p.is_open ? minutes(p.prep_min) : 'Restaurant fermé'} prix={p} choix={p.has_options} mealId={p.id} off={!p.is_available || !p.is_open} /> }))} /></div>}
+      {services.length > 0 && <div className="page pt-10 lg:pt-20"><Etal titre="Nos prestations" href="/services" cats={Object.entries(FAMILIES).filter(([k]) => services.some((s) => s.family === k)).map(([slug, name]) => ({ slug, name }))} articles={services.map((s, i) => ({ cle: s.id, cat: s.family, el: <Tuile i={i % 8} href={`/services/${s.slug}`} photo={`s-${s.shape}`} nom={s.name} detail={s.price_from ? `Dès ${fcfa(s.price_from)}` : 'Sur devis'} /> }))} /></div>}
 
       {banners.map((b) => (
         <section key={b.id} className="page pt-14"><div className="relative isolate overflow-hidden rounded-[1.75rem] bg-vert px-6 py-12 text-white sm:px-12 sm:py-16">
@@ -54,31 +78,17 @@ export default async function Home() {
 
       <section className="page pt-10 lg:pt-20">
         <div className="lever flex flex-wrap items-center justify-between gap-x-10 gap-y-5 border-t border-vert/15 pt-10">
-          <div><h2 className="text-2xl text-vert sm:text-3xl">Vous tenez un commerce ou un restaurant ?</h2><p className="mt-2 text-gris">Vendez sur Market Home depuis votre téléphone.</p></div>
+          <div><h2 className="text-2xl text-vert sm:text-3xl">Vous tenez un commerce ou un restaurant ?</h2><p className="mt-2 text-gris">{produits.length + repas.length ? 'Vendez sur Market Home depuis votre téléphone.' : `Pas encore d’article en vente${place ? ` à ${place.city.name}` : ''}. Ouvrez la première boutique.`}</p></div>
           <Link href="/devenir-partenaire" className="btn btn-trait">Devenir partenaire <ArrowRight size={18} /></Link>
         </div>
       </section>
     </>
   )
 }
-const Feuille = ({ suivies, children }: { suivies: number; children: React.ReactNode }) => (
-  <div className="page pt-7 lg:pt-14">
-    {suivies > 0 && <Link href="/compte/commandes" className="surface mb-5 flex min-h-14 items-center justify-between gap-3 px-5 font-bold text-vert"><span>{suivies > 1 ? `${suivies} commandes en cours` : 'Une commande en cours'}</span><ArrowRight size={19} /></Link>}
-    {children}
-  </div>
-)
 /** Une photo plein cadre et son nom : destinations et prestations. */
 const Tuile = ({ href, photo, nom, detail, i }: { href: string; photo: string; nom: string; detail: string; i: number }) => (
   <article className="tuile-photo surgir" style={{ '--i': i } as React.CSSProperties}>
     <Image src={`/photos/${photo}.webp`} alt="" fill sizes="(min-width: 768px) 24vw, 46vw" />
     <h3><Link href={href} className="after:absolute after:inset-0 after:content-['']">{nom}</Link></h3><p>{detail}</p>
   </article>
-)
-/** Tant qu'un univers n'a pas d'article, la grille propose de vraies destinations. */
-const Depart = ({ ville, cartes }: { ville?: string; cartes: [string, string, string, string][] }) => (
-  <section>
-    <div className="flex items-center gap-3"><Loupe /><p className="font-semibold text-gris">{ville ? `Aucun vendeur ne dessert encore ${ville}.` : 'Pas encore d’article en vente.'}</p></div>
-    <h2 className="mb-4 mt-6 text-[2rem] lg:mb-6 lg:mt-10 lg:text-5xl">Par où commencer</h2>
-    <div className="grille">{cartes.map(([href, photo, nom, detail], i) => <Tuile key={href} i={i} href={href} photo={photo} nom={nom} detail={detail} />)}</div>
-  </section>
 )

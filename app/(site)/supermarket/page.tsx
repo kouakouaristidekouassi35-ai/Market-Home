@@ -7,6 +7,7 @@ import { Vide } from '@/components/ui/bits'
 import { Tete } from '@/components/tete'
 import { getCategories, getPlace, listProducts } from '@/lib/catalog'
 import { favorites } from '@/lib/customer'
+import { objetDe } from '@/lib/objets'
 import { readFilters, type SP } from '@/lib/params'
 
 export async function generateMetadata({ searchParams }: { searchParams: SP }): Promise<Metadata> {
@@ -19,9 +20,10 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
   const f = await readFilters(searchParams)
   const [cats, { items, total, pages }, favs, place] = await Promise.all([getCategories('supermarket'), listProducts(f), favorites(), getPlace()])
   const cat = cats.find((c) => c.slug === f.cat)
+  const objet = objetDe(cat?.slug)
   return (
     <>
-      <Tete key={cat?.slug} u="market" photo="etal" titre={cat ? cat.name : 'Au marché'} texte={cat?.description ?? 'Produits du quotidien et trouvailles ivoiriennes, réunis dans un seul panier.'} place={place && (place.commune?.name ?? place.city.name)} />
+      <Tete key={cat?.slug} u="market" objet={objet && `objets/${objet}`} titre={cat ? cat.name : 'Au marché'} texte={cat?.description ?? 'Produits du quotidien et trouvailles ivoiriennes, réunis dans un seul panier.'} place={place && (place.commune?.name ?? place.city.name)} />
       <div className="page pt-6">
         <Suspense><Filters cats={cats.filter((c) => c.count > 0)} total={total} noun={['produit', 'produits']} sorts={[['', 'Sélection'], ['prix', 'Prix croissant'], ['prix-desc', 'Prix décroissant'], ['nouveau', 'Nouveautés'], ['nom', 'De A à Z']]}
           toggles={[['promo', 'En promotion'], ['stock', 'En stock'], ['local', 'Produit en Côte d’Ivoire']]}>

@@ -143,8 +143,6 @@ function MenuPanel({ u, place, user, go, close }: { u: Univers | null; place: Pl
     </Modal>
   )
 }
-/** La loupe de l'accueil ouvre la recherche complète. */
-export const Loupe = () => <button type="button" onClick={() => ouvrir('search')} aria-label="Rechercher un produit, un plat ou un service" className="loupe"><Search size={21} /></button>
 export function PlaceChip({ label, dark }: { label: string | null; dark?: boolean }) {
   return <button onClick={() => ouvrir('place')} className={`inline-flex min-h-11 items-center gap-2 rounded-2xl px-4 text-[0.95rem] font-semibold transition active:scale-95 ${dark ? 'verre-nuit' : 'verre text-vert'}`}><MapPin size={17} />{label ? `Livré à ${label}` : 'Choisir ma ville'}<ChevronDown size={15} /></button>
 }
