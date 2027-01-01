@@ -33,11 +33,14 @@ export const getSettings = cache(async () =>
 /** La fête du moment, selon la date et le réglage de l'administration. */
 export const getSaison = cache(async () => choisirSaison((await getSettings()).saison))
 
+/** Faux : le site présente les restaurants et Service seulement. */
+export const getMarche = cache(async () => (await getSettings()).market_place !== 'non')
+
 export const getCities = cache(async () => (await sql`
   select c.id, c.name, c.slug,
     coalesce((select json_agg(json_build_object('id', co.id, 'name', co.name) order by co.sort, co.name) from communes co where co.city_id = c.id and co.is_active), '[]') as communes,
     exists (select 1 from partners p where sells(p) and serves_city(p.id, c.id) and (not p.is_demo or setting('demo_visible') = 'oui')
-      and (exists (select 1 from products x where x.partner_id = p.id and x.is_active) or exists (select 1 from meals x where x.partner_id = p.id and x.is_active))) as served
+      and ((setting('market_place') is distinct from 'non' and exists (select 1 from products x where x.partner_id = p.id and x.is_active)) or exists (select 1 from meals x where x.partner_id = p.id and x.is_active))) as served
   from cities c where c.is_active order by c.sort, c.name`) as unknown as City[])
 
 /** Ville et commune choisies par le visiteur (cookie « ville » ou « ville.commune »). */

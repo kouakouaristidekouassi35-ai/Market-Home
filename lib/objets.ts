@@ -16,4 +16,14 @@ export const MOSAIQUE: [slug: string, fond: string, photos: [string, React.CSSPr
   ['produits-laitiers', 'rose', [['lait', { height: '88%', right: '8%', bottom: '-12%' }]]],
   ['viandes', 'miel', [['boeuf', { height: '64%', right: '-10%', bottom: '-6%' }]]],
 ]
-export const TAILLES: Record<string, [number, number]> = { ananas: [309, 498], 'salade-fruits': [500, 351], mangue: [340, 500], bissap: [209, 499], 'jus-orange': [336, 499], avocat: [475, 364], tomate: [498, 420], 'pain-mie': [418, 500], huile: [369, 499], oeufs: [500, 499], lait: [164, 499], boeuf: [499, 325] }
+/** La même mosaïque quand le site ne présente que les restaurants. */
+export const MOSAIQUE_REPAS: typeof MOSAIQUE = [
+  ['poulet-braise', 'miel', [['poulet-riz', { width: '92%', right: '-6%', bottom: '-3%' }]]],
+  ['alloco', 'sauge', [['alloco', { height: '82%', right: '-3%', bottom: '-12%' }]]],
+  ['jus-naturels', 'rose', [['bissap', { height: '96%', right: '31%', bottom: '-16%' }], ['jus-orange', { height: '84%', right: '4%', bottom: '-14%' }]]],
+  ['burgers', 'menthe', [['burger', { width: '84%', right: '-9%', bottom: '-3%' }]]],
+  ['grillades', 'miel', [['brochettes', { height: '92%', right: '6%', bottom: '-20%', rotate: '12deg' }]]],
+  ['pizzas', 'sauge', [['pizza', { width: '92%', right: '-16%', bottom: '-10%' }]]],
+  ['desserts', 'rose', [['salade-fruits', { width: '90%', right: '-12%', bottom: '-10%' }]]],
+]
+export const TAILLES: Record<string, [number, number]> = { 'poulet-riz': [500, 428], alloco: [499, 402], burger: [499, 315], brochettes: [270, 500], pizza: [500, 332], ananas: [309, 498], 'salade-fruits': [500, 351], mangue: [340, 500], bissap: [209, 499], 'jus-orange': [336, 499], avocat: [475, 364], tomate: [498, 420], 'pain-mie': [418, 500], huile: [369, 499], oeufs: [500, 499], lait: [164, 499], boeuf: [499, 325] }

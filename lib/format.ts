@@ -33,5 +33,7 @@ export const FAMILIES = { web: 'Sites et applications', design: 'Design et image
 export const SHAPES = { site: 'Fenêtre de site', boutique: 'Boutique', mobile: 'Téléphone', identite: 'Identité', visuels: 'Visuels', video: 'Vidéo', social: 'Conversation', recherche: 'Recherche' } as const
 export type Shape = keyof typeof SHAPES
 export const REQUEST_STATUS = { new: 'Reçue', contacted: 'Prise en charge', quoted: 'Devis envoyé', accepted: 'Projet lancé', done: 'Projet livré', closed: 'Close' } as const
+/** Activités acceptées quand le Market Place est fermé : celles qui vendent des plats. */
+export const partnerTypes = (marche: boolean) => Object.entries(PARTNER_TYPES).filter(([k]) => marche || isRestaurantType(k))
 export const isRestaurantType = (t: string) => ['restaurant', 'fast_food', 'patisserie'].includes(t)
 export const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi']

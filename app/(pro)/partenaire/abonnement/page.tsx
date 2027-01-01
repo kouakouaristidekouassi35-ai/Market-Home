@@ -4,7 +4,7 @@ import { H1, Table } from '@/components/pro/frame'
 import { Subscribe } from '@/components/pro/subscribe'
 import { requirePartner } from '@/lib/auth'
 import { forUser } from '@/lib/db'
-import { METHODS, PAY_STATUS, date, fcfa, type Method } from '@/lib/format'
+import { METHODS, PAY_STATUS, date, fcfa, isRestaurantType, type Method } from '@/lib/format'
 import { availableMethods, isLive, recheck } from '@/lib/payments'
 import { readPrice } from '@/lib/payments/subscriptions'
 import type { Charge } from '@/lib/payments/types'
@@ -15,11 +15,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const [wait] = await forUser(u.id, (tx) => tx<Charge[]>`select * from subscriptions where partner_id = ${u.partnerId} and status in ('pending','processing') and provider <> 'sandbox' limit 1`)
   if (wait) await recheck(wait)
   const { p, list } = await forUser(u.id, async (tx) => ({
-    p: (await tx`select status, is_house or is_demo as free, paid_until, coalesce(paid_until > now(), false) as active, commission_rate::float as rate, setting('abonnement_vendeur') as price from partners where id = ${u.partnerId}`)[0],
+    p: (await tx`select type, setting('market_place') = 'non' as ferme, status, is_house or is_demo as free, paid_until, coalesce(paid_until > now(), false) as active, commission_rate::float as rate, setting('abonnement_vendeur') as price from partners where id = ${u.partnerId}`)[0],
     list: await tx`select * from subscriptions where partner_id = ${u.partnerId} order by created_at desc limit 24`,
   }))
   const open = list.find((s) => ['pending', 'processing'].includes(s.status)), price = fcfa(readPrice(p.price)), methods = availableMethods()
   if (p.free) return <><H1>Abonnement</H1><p className="surface p-6">Ce commerce est dispensé d’abonnement.</p></>
+  if (p.ferme && !isRestaurantType(p.type)) return <><H1>Abonnement</H1><p className="surface p-6">Le Market Place est fermé pour le moment : vous n’avez rien à payer. Votre catalogue est conservé.</p></>
   return (
     <><H1>Abonnement</H1>
       {open && <AutoRefresh seconds={8} />}

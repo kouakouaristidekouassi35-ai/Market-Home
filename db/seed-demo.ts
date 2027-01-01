@@ -26,7 +26,7 @@ export async function seedDemo(url: string) {
       photos.set(key, id)
       return id
     }
-    await tx`update settings set value = 'oui' where key = 'demo_visible'`
+    await tx`update settings set value = 'oui' where key in ('demo_visible', 'market_place')`
     const [abj] = await tx`select id from cities where slug = 'abidjan'`
     const zones: number[] = []
     const fees: Record<string, [number, number, number]> = { Cocody: [1000, 25, 45], Plateau: [1000, 25, 45], Marcory: [1200, 30, 55], Treichville: [1200, 30, 55], Yopougon: [1500, 40, 70], Koumassi: [1300, 35, 60], Adjamé: [1200, 30, 55] }

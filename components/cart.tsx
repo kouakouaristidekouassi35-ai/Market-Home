@@ -16,14 +16,14 @@ import { Photo } from './ui/photo'
 
 const features = () => import('motion/react').then((r) => r.domAnimation)
 type Ctx = {
-  cart: Cart; open: boolean; setOpen: (v: boolean) => void; busy: boolean; toast: (msg: string, bad?: boolean) => void
+  cart: Cart; marche: boolean; open: boolean; setOpen: (v: boolean) => void; busy: boolean; toast: (msg: string, bad?: boolean) => void
   add: (input: Parameters<typeof addToCart>[0], from?: HTMLElement | null) => Promise<boolean>
   setQty: (id: string, qty: number) => void
 }
 const CartCtx = createContext<Ctx>(null!)
 export const useCart = () => useContext(CartCtx)
 
-export function CartProvider({ initial, children }: { initial: Cart; children: React.ReactNode }) {
+export function CartProvider({ initial, marche = true, children }: { initial: Cart; marche?: boolean; children: React.ReactNode }) {
   const [cart, setCart] = useState(initial)
   const [seen, setSeen] = useState(initial)
   if (seen !== initial) { setSeen(initial); setCart(initial) } // rafraîchi par le serveur
@@ -52,7 +52,7 @@ export function CartProvider({ initial, children }: { initial: Cart; children: R
     const r = await setQtyAction(id, qty)
     setCart(r.cart)
   }), [])
-  const value = useMemo(() => ({ cart, open, setOpen, busy, toast, add, setQty }), [cart, open, busy, toast, add, setQty])
+  const value = useMemo(() => ({ cart, marche, open, setOpen, busy, toast, add, setQty }), [cart, marche, open, busy, toast, add, setQty])
 
   return (
     <CartCtx value={value}>
@@ -140,7 +140,7 @@ export function DeliveryLine({ g, place }: { g: CartGroup; place: string | null 
 }
 
 function Drawer() {
-  const { cart, open, setOpen, busy } = useCart()
+  const { cart, marche, open, setOpen, busy } = useCart()
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const d = ref.current
@@ -163,9 +163,9 @@ function Drawer() {
             {cart.count === 0 ? (
               <div className="grid flex-1 place-content-center justify-items-center gap-4 px-8 text-center">
                 <Image src="/photos/sac.webp" alt="" width={600} height={600} sizes="176px" className="h-44 w-44 rounded-full object-cover shadow-pose" /><p className="font-titre text-2xl font-extrabold tracking-tight text-vert">Rien dans le sac pour l’instant.</p>
-                <p className="text-gris">Courses et repas se retrouvent ici, dans un seul panier.</p>
-                <Link href="/supermarket" className="btn">Faire mes courses <ArrowRight size={18} /></Link>
-                <Link href="/food" className="btn btn-trait">Commander un repas <ArrowRight size={18} /></Link>
+                <p className="text-gris">{marche ? 'Courses et repas se retrouvent ici, dans un seul panier.' : 'Vos plats se retrouvent ici, même de plusieurs restaurants.'}</p>
+                {marche && <Link href="/supermarket" className="btn">Faire mes courses <ArrowRight size={18} /></Link>}
+                <Link href="/food" className={marche ? 'btn btn-trait' : 'btn'}>Commander un repas <ArrowRight size={18} /></Link>
               </div>
             ) : (
               <>

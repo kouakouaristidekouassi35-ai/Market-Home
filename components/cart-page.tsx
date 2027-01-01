@@ -7,12 +7,12 @@ import { DeliveryLine, GroupHead, Line, useCart } from './cart'
 import { Titre, Vide } from './ui/bits'
 
 export function CartPage() {
-  const { cart, busy } = useCart()
+  const { cart, marche, busy } = useCart()
   const fees = cart.groups.every((g) => g.quote) ? cart.groups.reduce((n, g) => n + g.quote!.fee, 0) : null
   return (
     <div className="page pt-26 sm:pt-34">
       <Titre className="mb-8 text-[clamp(2.2rem,6vw,4.2rem)] text-vert">Votre panier</Titre>
-      {!cart.count ? <Vide titre="Rien dans le sac pour l’instant" action={<div className="flex flex-wrap justify-center gap-3"><Link className="btn" href="/supermarket">Faire mes courses</Link><Link className="btn btn-vif" href="/food">Commander un repas</Link></div>}>Courses et repas se retrouvent ici, dans un seul panier.</Vide> : (
+      {!cart.count ? <Vide titre="Rien dans le sac pour l’instant" action={<div className="flex flex-wrap justify-center gap-3">{marche && <Link className="btn" href="/supermarket">Faire mes courses</Link>}<Link className="btn btn-vif" href="/food">Commander un repas</Link></div>}>{marche ? 'Courses et repas se retrouvent ici, dans un seul panier.' : 'Vos plats se retrouvent ici, même de plusieurs restaurants.'}</Vide> : (
         <div className="grid items-start gap-6 lg:grid-cols-[1fr_23rem] lg:gap-10">
           <div className="space-y-5">
             {cart.groups.map((g, i) => (

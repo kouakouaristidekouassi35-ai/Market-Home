@@ -1,9 +1,9 @@
 import Link from 'next/link'
 import { Mark } from './ui/logo'
 
-export function Footer({ settings: s, sandbox }: { settings: Record<string, string>; sandbox: boolean }) {
+export function Footer({ settings: s, sandbox, marche }: { settings: Record<string, string>; sandbox: boolean; marche: boolean }) {
   const cols: [string, [string, string][]][] = [
-    ['Univers', [['/supermarket', 'Market Place'], ['/food', 'Mark Food'], ['/services', 'Service'], ['/boutiques', 'Boutiques'], ['/food/restaurants', 'Restaurants'], ['/promotions', 'Promotions'], ['/supermarket?cat=produits-locaux', 'Produits ivoiriens']]],
+    ['Univers', [['/supermarket', 'Market Place'], ['/food', 'Mark Food'], ['/services', 'Service'], ['/boutiques', 'Boutiques'], ['/food/restaurants', 'Restaurants'], ['/promotions', 'Promotions'], ['/supermarket?cat=produits-locaux', 'Produits ivoiriens']].filter(([h]) => marche || !/^\/(supermarket|boutiques)/.test(h)) as [string, string][]],
     ['Market Home', [['/devenir-partenaire', 'Devenir partenaire'], ['/partenaire', 'Espace partenaire'], ['/compte', 'Mon compte'], ['/infos/aide', 'Centre d’aide']]],
     ['Informations', [['/infos/mentions-legales', 'Mentions légales'], ['/infos/conditions-generales', 'Conditions de vente'], ['/infos/confidentialite', 'Données personnelles'], ['/infos/conditions-partenaires', 'Conditions partenaires'], ['/credits', 'Crédits photos']]],
   ]
@@ -13,7 +13,7 @@ export function Footer({ settings: s, sandbox }: { settings: Record<string, stri
       <Mark className="tourne-vue pointer-events-none absolute -bottom-20 right-[-3rem] -z-10 h-[24rem] text-white/5" />
       <div className="page grid gap-12 pt-16 md:grid-cols-[1.3fr_2fr] md:pt-24">
         <div>
-          <p className="font-titre text-[clamp(2.4rem,5vw,4rem)] font-extrabold leading-none tracking-[-0.04em]">Achetez.<br />Savourez.<br />Créez.</p>
+          <p className="font-titre text-[clamp(2.4rem,5vw,4rem)] font-extrabold leading-none tracking-[-0.04em]">{marche && <>Achetez.<br /></>}Savourez.<br />Créez.</p>
           {contact.length > 0 && <ul className="mt-6 space-y-1.5">{contact.map(([h, l]) => <li key={h}><a href={h} className="inline-block py-1 underline decoration-lueur underline-offset-4">{l}</a></li>)}</ul>}
         </div>
         <div className="grid grid-cols-2 gap-8 sm:grid-cols-3">

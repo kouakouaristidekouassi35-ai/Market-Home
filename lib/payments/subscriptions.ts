@@ -1,7 +1,7 @@
 import 'server-only'
 import type { TransactionSql } from 'postgres'
 import { audit, notify, system } from '../db'
-import { METHODS, date, type Method } from '../format'
+import { METHODS, date, isRestaurantType, type Method } from '../format'
 import { NEED_EMAIL, launch, newReference, payer, providerFor, providers } from './registry'
 import type { Charge, ProviderEvent } from './types'
 
@@ -17,9 +17,10 @@ export async function openSubscription(partnerId: string, userId: string, method
   const who = await payer(userId, provider)
   if (!who) return { error: NEED_EMAIL }
   const made = await system(async (tx) => {
-    const [p] = await tx`select name, status, is_house, is_demo, setting('abonnement_vendeur') as price from partners where id = ${partnerId} for update`
+    const [p] = await tx`select name, type, status, is_house, is_demo, setting('abonnement_vendeur') as price, setting('market_place') = 'non' as ferme from partners where id = ${partnerId} for update`
     if (!p || p.is_house || p.is_demo) return { error: 'Ce commerce n’a pas d’abonnement à payer.' }
     if (p.status !== 'approved') return { error: 'L’abonnement se paie une fois votre commerce validé par Market Home.' }
+    if (p.ferme && !isRestaurantType(p.type)) return { error: 'Le Market Place est fermé pour le moment : rien à payer.' }
     const old = await tx<Charge[]>`update subscriptions set status = 'cancelled', updated_at = now() where partner_id = ${partnerId} and status in ('pending','processing') returning *`
     const [s] = await tx<Charge[]>`insert into subscriptions(reference, partner_id, user_id, method, provider, amount, is_sandbox)
       values (${newReference('MHA')}, ${partnerId}, ${userId}, ${method}, ${provider.key}, ${readPrice(p.price)}, ${provider.sandbox}) returning *`

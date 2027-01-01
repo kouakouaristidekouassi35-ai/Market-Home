@@ -407,3 +407,25 @@ test('expireOrders ne touche pas aux commandes payées', async () => {
   await pay(p); await expireOrders()
   expect(await status(o.id)).toBe('paid')
 })
+test('Market Place fermé : aucun produit à vendre, les restaurants continuent, une boutique ne peut ni s’inscrire ni payer', async () => {
+  const { listMeals, listProducts, getCities } = await import('@/lib/catalog')
+  const w = await person(), v = await variant(db`true`), png = new File([Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')], 'rccm.png', { type: 'image/png' })
+  const apply = (x: typeof w, type: string) => as(x, () => applyPartner(null, form({ name: `Commerce ${type}`, manager_name: 'Test', phone: x.phone, email: 'v@test.local', city_id: String(abidjan), address: 'Rue des Jardins', type, description: 'Un commerce de quartier bien tenu.', accept: 'on', documents: png })))
+  const boutique = await person(); expect(await goes(apply(boutique, 'epicerie'))).toBe('/partenaire?bienvenue=1')
+  await db`update partners set status = 'approved' where id = (select partner_id from partner_members where user_id = ${boutique.id})`
+  await as(w, () => addToCart({ variantId: v.id, qty: 1 }))
+  const avant = (await as(w, () => listProducts())).total
+  await db`update settings set value = 'non' where key = 'market_place'`
+  try {
+    expect((await as(w, () => listProducts())).total).toBe(0)
+    expect((await as(w, () => listMeals())).total).toBeGreaterThan(0)
+    expect((await as(w, () => getCities())).some((c) => c.served)).toBe(true)
+    expect((await as(w, () => addToCart({ variantId: v.id, qty: 1 }))).error).toBeTruthy()
+    const id = await address(w), c = await as(w, () => getCart())
+    expect(await as(w, () => checkout({ key: randomUUID(), addressId: id, modes: Object.fromEntries(c.groups.map((x) => [x.key, 'delivery'])), method: 'wave', expected: v.price }))).toHaveProperty('error')
+    expect(await apply(await person(), 'epicerie')).toHaveProperty('error')
+    expect(await goes(apply(await person(), 'restaurant'))).toBe('/partenaire?bienvenue=1')
+    expect(await as(boutique, () => paySubscription('wave'))).toHaveProperty('error', expect.stringContaining('rien à payer'))
+  } finally { await db`update settings set value = 'oui' where key = 'market_place'` }
+  expect((await as(w, () => listProducts())).total).toBe(avant)
+})

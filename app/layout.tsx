@@ -8,8 +8,8 @@ const texte = Figtree({ subsets: ['latin'], variable: '--f-texte', weight: 'vari
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.SITE_URL ?? 'http://localhost:3000'),
-  title: { default: 'Market Home : boutiques, repas et services en Côte d’Ivoire', template: '%s · Market Home' },
-  description: 'Boutiques, repas et services numériques réunis au même endroit, partout en Côte d’Ivoire.',
+  title: { default: 'Market Home : repas et services en Côte d’Ivoire', template: '%s · Market Home' },
+  description: 'Repas et services numériques réunis au même endroit, partout en Côte d’Ivoire.',
   applicationName: 'Market Home',
   openGraph: { siteName: 'Market Home', locale: 'fr_CI', type: 'website' },
   twitter: { card: 'summary_large_image' },

@@ -1,1 +1,8 @@
-export default function Layout({ children }: { children: React.ReactNode }) { return <div data-u="market" className="">{children}</div> }
+import { redirect } from 'next/navigation'
+import { getMarche } from '@/lib/catalog'
+
+/** Market Place fermé : ces adresses mènent à la carte des restaurants. */
+export default async function Layout({ children }: { children: React.ReactNode }) {
+  if (!(await getMarche())) redirect('/food')
+  return children
+}

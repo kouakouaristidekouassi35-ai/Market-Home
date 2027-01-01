@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation'
 import { z } from 'zod'
 import { allow, can, requireAgent, requirePartner, requireStaff, requireUser, sha, token } from '@/lib/auth'
 import { audit, forUser, notify, staff, system } from '@/lib/db'
+import { getMarche } from '@/lib/catalog'
 import { METHODS, PARTNER_TYPES, isRestaurantType, phoneCI, slugify, type Method, type OrderStatus } from '@/lib/format'
 import { removeRow, saveRow, type Space } from '@/lib/manage'
 import { UploadError, saveDocument, saveImage } from '@/lib/media'
@@ -37,6 +38,7 @@ export async function applyPartner(_: State, f: FormData): Promise<State> {
     type: z.enum(Object.keys(PARTNER_TYPES) as [keyof typeof PARTNER_TYPES], 'Choisissez un type.'), description: z.string().trim().min(20, 'Décrivez votre activité en quelques mots (20 caractères minimum).').max(2000), accept: z.literal('on', 'Acceptez les conditions partenaires.'),
   }).safeParse(text)
   if (!p.success) return { error: 'Vérifiez les champs signalés.', fields: Object.fromEntries(p.error.issues.map((i) => [String(i.path[0]), i.message])), values: text }
+  if (!isRestaurantType(p.data.type) && !(await getMarche())) return { error: 'Seuls les restaurants peuvent s’inscrire pour le moment.', fields: { type: 'Choisissez un type.' }, values: text }
   const docs = f.getAll('documents').filter((d): d is File => d instanceof File && d.size > 0).slice(0, 5), logo = f.get('logo')
   if (!docs.length) return { error: 'Joignez au moins un justificatif.', values: text }
   if (!(await allow(`partner:${u.id}`, 5, 3600))) return { error: 'Trop de tentatives. Réessayez dans une heure.', values: text }

@@ -29,3 +29,6 @@ pg_restore --clean --if-exists --dbname "$DATABASE_ADMIN_URL" fichier.dump     #
 - Compléter dans `/admin` : raison sociale, RCCM, contacts, villes et zones réellement desservies, tarifs.
 - Faire valider les textes légaux et effectuer les formalités de protection des données auprès de l'ARTCI.
 - Supprimer la démonstration depuis le tableau de bord. Les moteurs de recherche restent bloqués tant qu'elle est visible ou que les paiements sont en test.
+
+## Market Place ouvert ou fermé
+Réglage `market_place` (administration, Réglages). Sur `non`, la valeur de départ, le site présente les restaurants et Service : les adresses du Market Place mènent à `/food`, aucun produit ne se vend, et les boutiques ne peuvent ni s’\inscrire ni payer. Vendeurs et articles restent enregistrés. Sur `oui`, tout revient.

@@ -15,11 +15,12 @@ import { Photo } from './ui/photo'
 type Place = { cityId: number; communeId: number | null; label: string } | null
 type Panel = 'search' | 'place' | 'menu' | null
 const COMMUN: [string, string][] = [['/boutiques', 'Boutiques'], ['/food/restaurants', 'Restaurants'], ['/promotions', 'Promotions'], ['/devenir-partenaire', 'Vendre']]
+const REPAS: [string, string][] = [['/food', 'La carte'], ['/food/restaurants', 'Restaurants'], ['/services', 'Service'], ['/promotions', 'Promotions'], ['/devenir-partenaire', 'Vendre']]
 const LISTE = Object.entries(UNIVERS) as [Univers, (typeof UNIVERS)[Univers]][]
 /** Ouvre un panneau de l'en-tête depuis n'importe quelle page. */
 export const ouvrir = (p: Exclude<Panel, null>) => window.dispatchEvent(new CustomEvent('mh:panneau', { detail: p }))
 
-export function Header({ cities, place, user }: { cities: City[]; place: Place; user: { name: string; href: string } | null }) {
+export function Header({ marche, cities, place, user }: { marche: boolean; cities: City[]; place: Place; user: { name: string; href: string } | null }) {
   const [top, setTop] = useState(true)
   const [panel, setPanel] = useState<Panel>(null)
   const path = usePathname(), u = universOf(path), here = u && UNIVERS[u]
@@ -36,9 +37,9 @@ export function Header({ cities, place, user }: { cities: City[]; place: Place; 
         <div className="relative mx-auto flex h-15 max-w-[88rem] items-center gap-0.5 px-3 sm:h-17 sm:gap-1 sm:px-4">
           <span className={`fond absolute inset-0 -z-10 rounded-[1.35rem] ${u === 'service' ? 'verre-nuit' : 'verre'}`} aria-hidden />
           <Link href="/" aria-label="Market Home, accueil" className="flex h-11 items-center rounded-xl"><Logo /></Link>
-          <Selecteur key={path} u={u} />
+          <Selecteur key={path} u={u} marche={marche} />
           <nav aria-label={here ? `Navigation ${here.name}` : 'Principale'} className="hidden min-w-0 items-center xl:flex">
-            {(here?.nav ?? COMMUN).map(([href, label]) => (
+            {(here?.nav ?? (marche ? COMMUN : REPAS)).map(([href, label]) => (
               <Link key={href} href={href} aria-current={path === href ? 'page' : undefined} className="group relative whitespace-nowrap rounded-xl px-3 py-2.5 text-[0.95rem] font-semibold">
                 {label}<span aria-hidden className="absolute inset-x-3 bottom-1 h-0.5 origin-left scale-x-0 rounded-full bg-current transition-transform duration-500 ease-sortie group-hover:scale-x-100 group-aria-[current=page]:scale-x-100" />
               </Link>
@@ -58,14 +59,14 @@ export function Header({ cities, place, user }: { cities: City[]; place: Place; 
       </header>
       {u && <Barre u={u} compte={lien} />}
       {panel === 'place' && <PlacePanel cities={cities} place={place} close={() => setPanel(null)} />}
-      {panel === 'search' && <SearchPanel u={u} close={() => setPanel(null)} />}
-      {panel === 'menu' && <MenuPanel key={path} u={u} place={place} user={user} go={setPanel} close={() => setPanel(null)} />}
+      {panel === 'search' && <SearchPanel u={u} marche={marche} close={() => setPanel(null)} />}
+      {panel === 'menu' && <MenuPanel key={path} u={u} marche={marche} place={place} user={user} go={setPanel} close={() => setPanel(null)} />}
     </>
   )
 }
 
 /** Choix de l'univers : trois cartes de verre et leurs objets. */
-function Selecteur({ u }: { u: Univers | null }) {
+function Selecteur({ u, marche }: { u: Univers | null; marche: boolean }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -80,8 +81,8 @@ function Selecteur({ u }: { u: Univers | null }) {
         <span className="whitespace-nowrap">{u ? UNIVERS[u].name : 'Univers'}</span><ChevronDown size={16} className={`transition-transform duration-300 ease-ressort ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && (
-        <div id="univers" className="verre absolute left-0 top-[calc(100%+0.6rem)] grid w-full max-w-3xl origin-top grid-cols-3 gap-2.5 rounded-[1.75rem] p-2.5 text-encre" style={{ animation: 'ouvre 0.45s var(--ease-sortie) both' }}>
-          {LISTE.map(([k, x]) => <CarteUnivers key={k} x={x} on={k === u} onClick={() => setOpen(false)} />)}
+        <div id="univers" className={`verre absolute left-0 top-[calc(100%+0.6rem)] grid w-full origin-top ${marche ? 'max-w-3xl grid-cols-3' : 'max-w-xl grid-cols-2'} gap-2.5 rounded-[1.75rem] p-2.5 text-encre`} style={{ animation: 'ouvre 0.45s var(--ease-sortie) both' }}>
+          {LISTE.filter(([k]) => marche || k !== 'market').map(([k, x]) => <CarteUnivers key={k} x={x} on={k === u} onClick={() => setOpen(false)} />)}
         </div>
       )}
     </div>
@@ -127,12 +128,12 @@ export function Modal({ label, close, children, wide }: { label: string; close: 
   )
 }
 
-function MenuPanel({ u, place, user, go, close }: { u: Univers | null; place: Place; user: { name: string; href: string } | null; go: (p: Panel) => void; close: () => void }) {
+function MenuPanel({ u, marche, place, user, go, close }: { marche: boolean; u: Univers | null; place: Place; user: { name: string; href: string } | null; go: (p: Panel) => void; close: () => void }) {
   return (
     <Modal label="Menu" close={close}>
-      <div className="grid gap-2.5 sm:grid-cols-3">{LISTE.map(([k, x]) => <CarteUnivers key={k} x={x} on={k === u} onClick={close} />)}</div>
+      <div className={`grid gap-2.5 ${marche ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>{LISTE.filter(([k]) => marche || k !== 'market').map(([k, x]) => <CarteUnivers key={k} x={x} on={k === u} onClick={close} />)}</div>
       <nav aria-label="Menu" className="mt-4 grid">
-        {[...(u ? UNIVERS[u].nav : []), ...COMMUN, ['/infos/aide', 'Centre d’aide'] as [string, string]].filter(([h], i, a) => a.findIndex((x) => x[0] === h) === i).map(([h, l]) => (
+        {[...(u ? UNIVERS[u].nav : []), ...(marche ? COMMUN : REPAS), ['/infos/aide', 'Centre d’aide'] as [string, string]].filter(([h], i, a) => a.findIndex((x) => x[0] === h) === i).map(([h, l]) => (
           <Link key={h} href={h} onClick={close} className="group flex min-h-13 items-center justify-between border-b border-vert/12 font-titre text-lg font-medium text-vert">{l}<ArrowRight size={18} className="transition-transform duration-300 group-hover:translate-x-1" /></Link>
         ))}
       </nav>
@@ -178,7 +179,7 @@ function PlacePanel({ cities, place, close }: { cities: City[]; place: Place; cl
 }
 
 type Hit = { kind: string; name: string; href: string; image: string | null; price: number | null; by: string }
-function SearchPanel({ u, close }: { u: Univers | null; close: () => void }) {
+function SearchPanel({ u, marche, close }: { u: Univers | null; marche: boolean; close: () => void }) {
   const [q, setQ] = useState('')
   const [hits, setHits] = useState<{ q: string; list: Hit[] } | null>(null)
   const router = useRouter()
@@ -199,10 +200,10 @@ function SearchPanel({ u, close }: { u: Univers | null; close: () => void }) {
     <Modal label="Que cherchez-vous ?" close={close} wide>
       <form onSubmit={(e) => { e.preventDefault(); if (term) { router.push(`/recherche?q=${encodeURIComponent(term)}`); close() } }} className="relative">
         <Search size={20} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gris" />
-        <input autoFocus type="search" enterKeyHint="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={u === 'service' ? 'Site, logo, vidéo…' : 'Attiéké, mangue, poulet braisé…'} aria-label="Rechercher un produit, un plat, un restaurant ou un service" className="champ !min-h-14 !rounded-[1.2rem] !pl-12" />
+        <input autoFocus type="search" enterKeyHint="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={u === 'service' ? 'Site, logo, vidéo…' : marche ? 'Attiéké, mangue, poulet braisé…' : 'Attiéké, garba, poulet braisé…'} aria-label={marche ? 'Rechercher un produit, un plat, un restaurant ou un service' : 'Rechercher un plat, un restaurant ou un service'} className="champ !min-h-14 !rounded-[1.2rem] !pl-12" />
       </form>
       {!show ? (
-        <div className="mt-5 flex flex-wrap gap-2">{(u === 'service' ? ['Site', 'Boutique', 'Application', 'Vidéo'] : ['Garba', 'Attiéké', 'Alloco', 'Riz', 'Tomate', 'Mangue', 'Kedjenou']).map((w) => <button key={w} className="puce" onClick={() => setQ(w)}>{w}</button>)}</div>
+        <div className="mt-5 flex flex-wrap gap-2">{(u === 'service' ? ['Site', 'Boutique', 'Application', 'Vidéo'] : marche ? ['Garba', 'Attiéké', 'Alloco', 'Riz', 'Tomate', 'Mangue', 'Kedjenou'] : ['Garba', 'Attiéké', 'Alloco', 'Poulet', 'Foutou', 'Burger', 'Kedjenou']).map((w) => <button key={w} className="puce" onClick={() => setQ(w)}>{w}</button>)}</div>
       ) : hits.list.length ? (
         <ul className="mt-4 grid gap-1">
           {hits.list.map((h) => (
