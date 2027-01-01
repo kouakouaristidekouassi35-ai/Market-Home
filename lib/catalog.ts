@@ -3,6 +3,7 @@ import { cache } from 'react'
 import { cookies } from 'next/headers'
 import { sql } from './db'
 import type { FAMILIES, Shape } from './format'
+import { choisirSaison } from './saison'
 
 export type Product = {
   id: string; slug: string; name: string; description: string | null; origin: string | null
@@ -28,6 +29,9 @@ export type City = { id: number; name: string; slug: string; communes: { id: num
 
 export const getSettings = cache(async () =>
   Object.fromEntries((await sql`select key, value from settings`).map((r) => [r.key, r.value])) as Record<string, string>)
+
+/** La fête du moment, selon la date et le réglage de l'administration. */
+export const getSaison = cache(async () => choisirSaison((await getSettings()).saison))
 
 export const getCities = cache(async () => (await sql`
   select c.id, c.name, c.slug,

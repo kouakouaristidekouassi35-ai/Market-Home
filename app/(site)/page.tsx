@@ -2,69 +2,85 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { ArrowRight } from 'lucide-react'
 import { ArticleSimple } from '@/components/cards'
+import { Pluie, Timbre } from '@/components/decor'
+import { Etal } from '@/components/etal'
 import { Objet } from '@/components/objet'
-import { ChercherChamp } from '@/components/shell'
+import { Partage } from '@/components/partage'
+import { Loupe, PlaceChip } from '@/components/shell'
 import { Photo } from '@/components/ui/photo'
 import { Titre } from '@/components/ui/bits'
+import { Mark } from '@/components/ui/logo'
 import { Vitrine } from '@/components/vitrine'
 import { getUser } from '@/lib/auth'
-import { getBanners, getCategories, getPlace, listMeals, listProducts, listServices } from '@/lib/catalog'
-import { RAYONS, detoure } from '@/lib/detoures'
-import { fcfa, minutes } from '@/lib/format'
+import { getBanners, getCategories, getPlace, getSaison, getSettings, listMeals, listProducts, listServices } from '@/lib/catalog'
+import { forUser } from '@/lib/db'
+import { detoure } from '@/lib/detoures'
+import { FAMILIES, fcfa, minutes } from '@/lib/format'
+import { qr } from '@/lib/qr'
 import { jsonLd } from '@/lib/seo'
 import { UNIVERS, type Univers } from '@/lib/univers'
 
-/** Accueil : une salutation, la recherche, et une vitrine que l'on fait passer du marché aux plats puis aux services. */
+/** Accueil : une affiche par univers, et une feuille blanche posée dessus avec les atouts, les catégories et les articles. */
 export default async function Home() {
-  const [products, meals, banners, place, user, rayons, plats, services] = await Promise.all([listProducts({ limit: 48 }), listMeals({ limit: 48 }), getBanners('accueil'), getPlace(), getUser(), getCategories('supermarket'), getCategories('food'), listServices()])
+  const [products, meals, banners, place, user, rayons, plats, services, saison, reglages] = await Promise.all([listProducts({ limit: 60 }), listMeals({ limit: 60 }), getBanners('accueil'), getPlace(), getUser(), getCategories('supermarket'), getCategories('food'), listServices(), getSaison(), getSettings()])
+  const suivies = user ? (await forUser(user.id, (tx) => tx`select count(*)::int as n from orders where user_id = ${user.id} and status not in ('delivered', 'cancelled')`))[0].n as number : 0
   // Les vrais vendeurs passent devant la démonstration, puis viennent les articles dont le produit est détouré
-  const choisir = <T extends { slug: string; is_demo: boolean; image_id: string | null }>(l: T[], off: (x: T) => boolean) => {
+  const ranger = <T extends { slug: string; is_demo: boolean; image_id: string | null }>(l: T[], off: (x: T) => boolean) => {
     const rang = (x: T) => (off(x) ? 8 : 0) + (!x.is_demo && x.image_id ? 0 : detoure(x) ? 1 : x.image_id ? 2 : 4)
-    return l.map((x) => ({ x, r: rang(x) })).sort((a, b) => a.r - b.r).slice(0, 8).map((y) => y.x)
+    return l.map((x) => ({ x, r: rang(x) })).sort((a, b) => a.r - b.r).map((y) => y.x)
   }
-  const produits = choisir(products.items, (p) => p.total_stock === 0), repas = choisir(meals.items, (p) => !p.is_available || !p.is_open)
+  const produits = ranger(products.items, (p) => p.total_stock === 0), repas = ranger(meals.items, (p) => !p.is_available || !p.is_open)
+  // Une catégorie n'apparaît que si elle a des articles à montrer ici
+  const pleines = (cats: { slug: string; name: string }[], l: { category_slug: string }[]) => cats.filter((c) => l.some((x) => x.category_slug === c.slug)).map(({ slug, name }) => ({ slug, name }))
+  const promos = [...products.items, ...meals.items].filter((x) => x.percent != null).length
+  const site = (process.env.SITE_URL ?? 'http://localhost:3000').replace(/\/$/, ''), code = qr(site)
   const prenom = user?.name.trim().split(/\s+/)[0]
+  const atouts = (
+    <div className="atouts">
+      {suivies > 0 ? <Atout href="/compte/commandes" grand={String(suivies)} texte={suivies > 1 ? 'commandes en cours' : 'commande en cours'} />
+        : promos > 0 ? <Atout href="/promotions" grand={String(promos)} texte={promos > 1 ? 'promotions en ce moment' : 'promotion en ce moment'} />
+          : <Atout href="/devenir-partenaire" grand={fcfa(Number(reglages.abonnement_vendeur) || 5000)} texte="par mois pour vendre ici" />}
+      <Partage url={site} code={code} />
+    </div>
+  )
+  const timbre = saison && <Timbre s={saison} />
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd({ '@type': 'WebSite', name: 'Market Home', url: process.env.SITE_URL, inLanguage: 'fr-CI', potentialAction: { '@type': 'SearchAction', target: `${process.env.SITE_URL}/recherche?q={q}`, 'query-input': 'required name=q' } }) }} />
-      <section className="page overflow-x-clip pt-24 sm:pt-32">
-        <div className="lg:flex lg:items-end lg:justify-between lg:gap-12">
-          <div><p className="entrer text-lg font-semibold text-gris">Bonjour{prenom && ` ${prenom}`} <span className="salut" aria-hidden>👋</span></p>
-            <Titre className="mt-1 text-[clamp(1.85rem,8vw,2.4rem)] text-vert lg:text-[3.2rem]">Que cherchez-vous aujourd’hui ?</Titre></div>
-          <ChercherChamp className="entrer mt-5 lg:mb-1 lg:max-w-md" />
-        </div>
-        <div className="mt-4 lg:mt-8">
-          <Vitrine
-            market={<>
-              <Banniere u="market" titre="Le marché, livré chez vous" texte="Frais, épicerie, boutiques." action="Faire mes courses" fruits />
-              <Rayons base="/supermarket" liste={rayons} photos={RAYONS.supermarket} />
-              {produits.length > 0 ? <Rangee titre="Produits du moment" href="/supermarket" lien="tous les produits">
-                {produits.map((p, i) => <ArticleSimple key={p.id} i={i} href={`/supermarket/${p.slug}`} nom={p.name} photo={p.image_id} coupe={detoure(p)} demo={p.is_demo} detail={p.variants > 1 ? `${p.variants} formats` : p.variant_label} prix={p} des={p.variants > 1} choix={p.variants > 1} variantId={p.variant_id} off={p.total_stock === 0} />)}
-              </Rangee> : <Rien ville={place?.city.name} />}
-            </>}
-            food={<>
-              <Banniere u="food" titre="Vos plats, bien chauds" texte="Près de chez vous." action="Commander" />
-              <Rayons base="/food" liste={plats} photos={RAYONS.food} />
-              {repas.length > 0 ? <Rangee titre="Plats du moment" href="/food" lien="tous les plats">
-                {repas.map((p, i) => <ArticleSimple key={p.id} i={i} href={`/food/plats/${p.slug}`} nom={p.name} photo={p.image_id} coupe={detoure(p)} demo={p.is_demo} detail={p.is_open ? minutes(p.prep_min) : 'Restaurant fermé'} prix={p} choix={p.has_options} mealId={p.id} off={!p.is_available || !p.is_open} />)}
-              </Rangee> : <Rien ville={place?.city.name} />}
-            </>}
-            service={<>
-              <Banniere u="service" titre="Votre activité, visible en ligne" texte="Site, logo, vidéo, sur devis." action="Voir les services" />
-              <Rangee titre="Prestations" href="/services" lien="toutes les prestations">
-                {services.map((s, i) => (
-                  <article key={s.id} className="article surgir group" style={{ '--i': i } as React.CSSProperties}>
-                    <span className="grid aspect-square place-items-center rounded-2xl bg-vert"><Objet shape={s.shape} className="w-[78%]" /></span>
-                    <h3 className="mt-3 px-1 text-base leading-tight"><Link href={`/services/${s.slug}`} className="after:absolute after:inset-0 after:content-['']">{s.name}</Link></h3>
-                    <p className="mb-3 mt-1 px-1 text-sm text-gris">{s.price_from ? `Dès ${fcfa(s.price_from)}` : 'Sur devis'}</p>
-                    <Link href={`/services/devis?prestation=${s.slug}`} aria-label={`Demander un devis, ${s.name}`} className="ajout ajout-clair relative z-10 mt-auto">Devis</Link>
-                  </article>
-                ))}
-              </Rangee>
-            </>}
-          />
-        </div>
-      </section>
+      <Vitrine
+        decor={saison && <Pluie s={saison} n={24} />}
+        accueil={<div className="entrer flex items-center justify-between gap-3">
+          <h1 className="text-xl text-white sm:text-2xl">Bonjour{prenom && ` ${prenom}`} <span className="salut" aria-hidden>👋</span></h1>
+          <PlaceChip label={place ? place.commune?.name ?? place.city.name : null} dark />
+        </div>}
+        market={<>
+          <Scene u="market" titre="Le marché livré" action="Faire mes courses" timbre={timbre} />
+          <Feuille atouts={atouts}>
+            {produits.length > 0 ? <Etal titre="À la une" href="/supermarket" base="/supermarket" cats={pleines(rayons, produits)} articles={produits.map((p, i) => ({ cle: p.id, cat: p.category_slug, el: <ArticleSimple i={i % 8} href={`/supermarket/${p.slug}`} nom={p.name} photo={p.image_id} coupe={detoure(p)} demo={p.is_demo} detail={p.variants > 1 ? `${p.variants} formats` : p.variant_label} prix={p} des={p.variants > 1} choix={p.variants > 1} variantId={p.variant_id} off={p.total_stock === 0} /> }))} />
+              : <Depart ville={place?.city.name} cartes={[['/devenir-partenaire', 'mangue', 'Ouvrir ma boutique', 'Compte gratuit'], ['/food', 'poulet-riz', 'Voir Mark Food', 'Plats et restaurants'], ['/services', 'site', 'Voir Service', 'Sites, logos, vidéos'], ['/infos/aide', 'legumes', 'Comment ça marche', 'Centre d’aide']]} />}
+          </Feuille>
+        </>}
+        food={<>
+          <Scene u="food" titre="Un plat bien chaud" action="Voir la carte" timbre={timbre} />
+          <Feuille atouts={atouts}>
+            {repas.length > 0 ? <Etal titre="À la une" href="/food" base="/food" cats={pleines(plats, repas)} articles={repas.map((p, i) => ({ cle: p.id, cat: p.category_slug, el: <ArticleSimple i={i % 8} href={`/food/plats/${p.slug}`} nom={p.name} photo={p.image_id} coupe={detoure(p)} demo={p.is_demo} detail={p.is_open ? minutes(p.prep_min) : 'Restaurant fermé'} prix={p} choix={p.has_options} mealId={p.id} off={!p.is_available || !p.is_open} /> }))} />
+              : <Depart ville={place?.city.name} cartes={[['/devenir-partenaire', 'brochettes', 'Inscrire mon restaurant', 'Compte gratuit'], ['/supermarket', 'ananas', 'Voir Market Place', 'Boutiques et produits'], ['/services', 'site', 'Voir Service', 'Sites, logos, vidéos'], ['/infos/aide', 'bissap', 'Comment ça marche', 'Centre d’aide']]} />}
+          </Feuille>
+        </>}
+        service={<>
+          <Scene u="service" titre="Votre idée en ligne" action="Voir les services" timbre={timbre} />
+          <Feuille atouts={atouts}>
+            {services.length > 0 ? <Etal titre="Prestations" href="/services" cats={Object.entries(FAMILIES).filter(([k]) => services.some((s) => s.family === k)).map(([slug, name]) => ({ slug, name }))} articles={services.map((s, i) => ({ cle: s.id, cat: s.family, el: (
+              <article className="article surgir group" style={{ '--i': i % 8 } as React.CSSProperties}>
+                <span className="grid aspect-square place-items-center rounded-[1.3rem] bg-vert"><Objet shape={s.shape} className="w-[78%]" /></span>
+                <h3 className="mt-3 px-1 text-base leading-tight"><Link href={`/services/${s.slug}`} className="after:absolute after:inset-0 after:content-['']">{s.name}</Link></h3>
+                <p className="mb-3 mt-1 px-1 text-sm text-gris">{s.price_from ? `Dès ${fcfa(s.price_from)}` : 'Sur devis'}</p>
+                <Link href={`/services/devis?prestation=${s.slug}`} aria-label={`Demander un devis, ${s.name}`} className="ajout ajout-clair relative z-10 mt-auto">Devis</Link>
+              </article>) }))} />
+              : <Depart cartes={[['/services/devis', 'site', 'Demander un devis', 'Décrivez votre projet'], ['/supermarket', 'ananas', 'Voir Market Place', 'Boutiques et produits'], ['/food', 'poulet-riz', 'Voir Mark Food', 'Plats et restaurants'], ['/devenir-partenaire', 'mangue', 'Ouvrir ma boutique', 'Compte gratuit']]} />}
+          </Feuille>
+        </>}
+      />
 
       {banners.map((b) => (
         <section key={b.id} className="page pt-14"><div className="relative isolate overflow-hidden rounded-[1.75rem] bg-vert px-6 py-12 text-white sm:px-12 sm:py-16">
@@ -83,47 +99,50 @@ export default async function Home() {
     </>
   )
 }
-// Cadrage de chaque photo : hauteur et débord en bas (part de la bannière), décalage à droite sur téléphone puis ordinateur (part de la photo), début et fin du fondu
-const CLICHES: Record<Univers, { f: string; w: number; h: number; teinte: string; cadre: string[] }> = {
-  market: { f: 'marche', w: 1258, h: 1300, teinte: '#0f4d36', cadre: ['140%', '-22%', '23%', '7%', '3%', '42%'] },
-  food: { f: 'food', w: 1200, h: 960, teinte: '#4a1f08', cadre: ['126%', '-8%', '25%', '3%', '3%', '42%'] },
-  service: { f: 'service', w: 1200, h: 960, teinte: '#0b2b20', cadre: ['160%', '-4%', '15%', '3%', '34%', '60%'] },
+// Chaque objet de l'affiche : photo, largeur, position gauche et bas (part de la scène), inclinaison, ordre d'arrivée
+const OBJETS: Record<Univers, [string, string, string, string, number][]> = {
+  market: [['ananas', '62%', '21%', '9%', -4], ['jus-orange', '46%', '59%', '7%', 7], ['mangue', '60%', '-7%', '-6%', -10], ['tomate', '33%', '50%', '-8%', 8]],
+  food: [['bissap', '56%', '54%', '11%', 7], ['brochettes', '52%', '24%', '19%', -14], ['poulet-riz', '76%', '-8%', '-12%', -3], ['alloco', '50%', '54%', '-9%', 6]],
+  service: [['service', '88%', '7%', '-5%', -3]],
 }
-function Banniere({ u, titre, texte, action, fruits }: { u: Univers; titre: string; texte: string; action: string; fruits?: boolean }) {
-  const c = CLICHES[u], cliche = { width: c.w, height: c.h, sizes: '(min-width: 1024px) 45vw, 80vw', className: 'cliche', preload: u === 'market' }
+function Scene({ u, titre, action, timbre }: { u: Univers; titre: string; action: string; timbre: React.ReactNode }) {
   return (
-    <div className="banniere" style={{ '--teinte': c.teinte, '--ch': c.cadre[0], '--cb': c.cadre[1], '--cr': c.cadre[2], '--crl': c.cadre[3], '--m1': c.cadre[4], '--m2': c.cadre[5] } as React.CSSProperties}>
-      <div className="fond-b"><Image src={`/accueil/${c.f}.webp`} alt="" {...cliche} /></div>
-      <div className="sujet"><Image src={`/detoure/sort-${c.f}.webp`} alt="" {...cliche} />
-        {fruits && [['ananas', 'right-[30%] -bottom-2 lg:right-[32%]'], ['tomate', 'right-[15%] -bottom-4 lg:right-[21%]'], ['avocat', '-right-1 -bottom-3 lg:right-[3%]']].map(([f, ou], i) => <span key={f} className={`fruit ${ou}`} style={{ '--i': i } as React.CSSProperties}><Image src={`/detoure/${f}.webp`} alt="" width={560} height={560} sizes="130px" /></span>)}
+    <div className="scene page">
+      <Titre as="h2" delay={120} className="choc">{titre}</Titre>
+      <div className="etalage">
+        {OBJETS[u].map(([f, w, x, y, r], i) => (
+          <span key={f} className="objet-affiche" style={{ width: w, left: x, bottom: y, '--r': `${r}deg`, '--i': i } as React.CSSProperties}>
+            <Image src={u === 'service' ? '/scene/service.webp' : `/detoure/${f}.webp`} alt="" width={u === 'service' ? 1000 : 560} height={u === 'service' ? 760 : 560} sizes="(min-width: 1024px) 26vw, 62vw" preload={u === 'market' && i > 1} />
+          </span>
+        ))}
+        {timbre}
       </div>
-      <div className="texte">
-        <Titre as="h2" delay={180} className="text-[clamp(1.4rem,6vw,1.75rem)] sm:text-4xl lg:text-5xl">{titre}</Titre>
-        <p className="entrer mt-2 text-sm text-white/90 sm:text-lg" style={{ '--d': '380ms' } as React.CSSProperties}>{texte}</p>
-        <Link href={UNIVERS[u].href} data-univers={u} className="btn btn-creme btn-petit entrer mt-3.5 lg:mt-6" style={{ '--d': '480ms' } as React.CSSProperties}>{action} <ArrowRight size={17} /></Link>
+      <div className="pied">
+        <Link href={UNIVERS[u].href} data-univers={u} className="btn btn-verre btn-petit entrer" style={{ '--d': '480ms' } as React.CSSProperties}>{action} <ArrowRight size={17} /></Link>
+        <span className="points" aria-hidden>{[0, 1, 2].map((n) => <i key={n} style={{ '--p': n } as React.CSSProperties} data-on={Object.keys(UNIVERS)[n] === u || undefined} />)}</span>
       </div>
     </div>
   )
 }
-function Rayons({ base, liste, photos }: { base: string; liste: { slug: string; name: string; count: number }[]; photos: Record<string, string> }) {
-  const l = Object.keys(photos).map((s) => liste.find((c) => c.slug === s && c.count > 0)).filter((c) => c !== undefined)
-  if (!l.length) return null
+const Feuille = ({ atouts, children }: { atouts: React.ReactNode; children: React.ReactNode }) => <div className="feuille"><div className="page">{atouts}{children}</div></div>
+const Atout = ({ href, grand, texte }: { href: string; grand: string; texte: string }) => (
+  <Link href={href} className="atout atout-feu"><span className="relative z-10 min-w-0"><b>{grand}</b><span>{texte}</span></span><span className="jetons" aria-hidden>{[0, 1].map((i) => <i key={i}><Mark className="h-1/2" /></i>)}</span></Link>
+)
+/** Tant qu'un univers n'a pas d'article, la grille propose de vraies destinations. */
+function Depart({ ville, cartes }: { ville?: string; cartes: [string, string, string, string][] }) {
   return (
-    <><h2 className="mt-8 text-[1.45rem] text-vert lg:mt-14 lg:text-4xl">Rayons</h2>
-      <ul className="mt-4 grid grid-cols-4 gap-2.5 lg:mt-6 lg:grid-cols-8 lg:gap-4">
-        {l.map((c, i) => <li key={c.slug} className="surgir" style={{ '--i': i } as React.CSSProperties}><Link href={`${base}?cat=${c.slug}`} className="tuile"><Image src={`/detoure/${photos[c.slug]}.webp`} alt="" width={560} height={560} sizes="(min-width: 1024px) 9vw, 18vw" />{c.name}</Link></li>)}
-      </ul></>
-  )
-}
-function Rangee({ titre, href, lien, children }: { titre: string; href: string; lien: string; children: React.ReactNode }) {
-  return (
-    <section className="pt-8 lg:pt-14">
-      <div className="mb-2 flex items-center justify-between gap-4 lg:mb-5">
-        <h2 className="text-[1.45rem] text-vert lg:text-4xl">{titre}</h2>
-        <Link href={href} className="group inline-flex min-h-11 shrink-0 items-center gap-1.5 font-semibold text-vert" aria-label={`Tout voir, ${lien}`}>Tout voir <ArrowRight size={17} className="transition-transform duration-300 group-hover:translate-x-1" /></Link>
+    <section>
+      <div className="flex items-center gap-3"><Loupe /><p className="font-semibold text-gris">{ville ? `Aucun vendeur ne dessert encore ${ville}.` : 'Pas encore d’article en vente.'}</p></div>
+      <h2 className="mb-4 mt-6 text-[1.9rem] lg:mb-6 lg:mt-10 lg:text-5xl">Par où commencer</h2>
+      <div className="grille">
+        {cartes.map(([href, f, nom, detail], i) => (
+          <article key={href} className="article surgir group" style={{ '--i': i } as React.CSSProperties}>
+            <span className="relative block aspect-square"><span className="pose">{f === 'site' ? <span className="grid h-full place-items-center rounded-[1.3rem] bg-vert"><Objet shape="site" className="w-[78%]" /></span> : <Image src={`/detoure/${f}.webp`} alt="" width={560} height={560} sizes="(min-width: 1024px) 20vw, 40vw" className="h-full w-full object-contain" />}</span></span>
+            <h3 className="mt-2 px-1 text-[1.05rem] leading-tight"><Link href={href} className="after:absolute after:inset-0 after:content-['']">{nom}</Link></h3>
+            <p className="mb-1 mt-1 flex items-center justify-between px-1 text-sm text-gris">{detail}<ArrowRight size={17} className="text-vert transition-transform duration-300 group-hover:translate-x-1" /></p>
+          </article>
+        ))}
       </div>
-      <div className="rayon">{children}</div>
     </section>
   )
 }
-const Rien = ({ ville }: { ville?: string }) => <p className="mt-10 max-w-lg text-lg text-gris">{ville ? `Aucun vendeur ne dessert encore ${ville}.` : 'Les rayons se remplissent : aucun article pour le moment.'}</p>

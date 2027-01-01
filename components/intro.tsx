@@ -29,7 +29,7 @@ export function Intro() {
             ))}
             <m.path d={BAG} fill="currentColor" style={{ transformOrigin: '50% 100%' }} initial={{ scaleY: 0, scaleX: 0.7 }} animate={{ scaleY: 1, scaleX: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 17, delay: 0.5 }} />
           </m.svg>
-          <div className="flex overflow-hidden font-titre text-3xl font-semibold tracking-[-0.045em] sm:text-4xl">
+          <div className="flex overflow-hidden font-titre text-3xl font-extrabold tracking-[-0.045em] sm:text-4xl">
             {[...'Market Home'].map((c, i) => <m.span key={i} className="whitespace-pre" initial={{ y: '110%' }} animate={{ y: 0 }} transition={{ duration: 0.6, delay: 0.62 + i * 0.025, ease: EASE }}>{c}</m.span>)}
           </div>
           <div className="flex gap-2.5">{['#d3fb7d', '#ffb25a', '#7dffc4'].map((c, i) => <m.span key={c} className="h-2.5 w-2.5 rounded-full" style={{ background: c }} initial={{ scale: 0, y: 14 }} animate={{ scale: 1, y: 0 }} transition={{ type: 'spring', stiffness: 420, damping: 14, delay: 0.85 + i * 0.09 }} />)}</div>

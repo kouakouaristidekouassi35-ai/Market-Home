@@ -1,9 +1,9 @@
 import type { Metadata, Viewport } from 'next'
-import { Figtree, Funnel_Display } from 'next/font/google'
+import { Archivo, Figtree } from 'next/font/google'
 import { INTRO_SCRIPT } from '@/lib/intro-script'
 import './globals.css'
 
-const titre = Funnel_Display({ subsets: ['latin'], variable: '--f-titre', weight: 'variable' })
+const titre = Archivo({ subsets: ['latin'], variable: '--f-titre', weight: 'variable', axes: ['wdth'] })
 const texte = Figtree({ subsets: ['latin'], variable: '--f-texte', weight: 'variable' })
 
 export const metadata: Metadata = {

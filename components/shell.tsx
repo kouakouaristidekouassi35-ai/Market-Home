@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, useTransition } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { ArrowRight, BadgePercent, ChevronDown, Clock, FileText, LayoutGrid, MapPin, Menu, MessageSquareText, Search, Store, UserRound, UtensilsCrossed, X, Check } from 'lucide-react'
+import { ArrowRight, BadgePercent, ChevronDown, Clock, House, FileText, LayoutGrid, MapPin, Menu, MessageSquareText, Search, Store, UserRound, UtensilsCrossed, X, Check } from 'lucide-react'
 import { setPlace } from '@/app/actions'
 import type { City } from '@/lib/catalog'
 import { fcfa } from '@/lib/format'
@@ -19,7 +19,7 @@ const LISTE = Object.entries(UNIVERS) as [Univers, (typeof UNIVERS)[Univers]][]
 /** Ouvre un panneau de l'en-tête depuis n'importe quelle page. */
 export const ouvrir = (p: Exclude<Panel, null>) => window.dispatchEvent(new CustomEvent('mh:panneau', { detail: p }))
 
-export function Header({ cities, place, user }: { cities: City[]; place: Place; user: { name: string; href: string } | null }) {
+export function Header({ cities, place, user, decor }: { cities: City[]; place: Place; user: { name: string; href: string } | null; decor?: React.ReactNode }) {
   const [top, setTop] = useState(true)
   const [panel, setPanel] = useState<Panel>(null)
   const path = usePathname(), u = universOf(path), here = u && UNIVERS[u]
@@ -35,6 +35,7 @@ export function Header({ cities, place, user }: { cities: City[]; place: Place; 
       <header className="entete fixed inset-x-0 top-0 z-50 px-2 pt-[max(0.5rem,env(safe-area-inset-top))] transition-colors duration-300 sm:px-4 sm:pt-3" data-haut={top} data-u={u ?? undefined}>
         <div className="relative mx-auto flex h-15 max-w-[88rem] items-center gap-0.5 px-3 sm:h-17 sm:gap-1 sm:px-4">
           <span className={`fond absolute inset-0 -z-10 rounded-[1.35rem] ${u === 'service' ? 'verre-nuit' : 'verre'}`} aria-hidden />
+          {decor}
           <Link href="/" aria-label="Market Home, accueil" className="flex h-11 items-center rounded-xl"><Logo /></Link>
           <Selecteur key={path} u={u} />
           <nav aria-label={here ? `Navigation ${here.name}` : 'Principale'} className="hidden min-w-0 items-center xl:flex">
@@ -56,7 +57,7 @@ export function Header({ cities, place, user }: { cities: City[]; place: Place; 
           <button onClick={() => setPanel('menu')} className="rond xl:!hidden" aria-label="Ouvrir le menu"><Menu size={23} strokeWidth={2} /></button>
         </div>
       </header>
-      {u && <Barre u={u} compte={lien} />}
+      {u ? <Barre u={u} compte={lien} /> : ['/', '/promotions'].includes(path) && <BarreAccueil path={path} compte={lien} ville={place?.label ?? null} />}
       {panel === 'place' && <PlacePanel cities={cities} place={place} close={() => setPanel(null)} />}
       {panel === 'search' && <SearchPanel u={u} close={() => setPanel(null)} />}
       {panel === 'menu' && <MenuPanel key={path} u={u} place={place} user={user} go={setPanel} close={() => setPanel(null)} />}
@@ -91,12 +92,12 @@ function CarteUnivers({ x, on, onClick }: { x: (typeof UNIVERS)[Univers]; on: bo
   return (
     <Link href={x.href} onClick={onClick} aria-current={on ? 'true' : undefined} className="group relative flex min-h-36 flex-col justify-end overflow-hidden rounded-[1.3rem] p-4 text-white transition duration-300 active:scale-[0.97] aria-[current=true]:ring-3 aria-[current=true]:ring-lueur sm:min-h-52" style={{ background: x.ciel }}>
       <Image src={x.image} alt="" width={x.w} height={x.h} sizes="260px" className="absolute -right-3 top-1/2 h-auto w-44 -translate-y-1/2 transition duration-700 ease-sortie group-hover:-translate-y-[56%] group-hover:rotate-[-4deg] group-hover:scale-108 sm:left-1/2 sm:right-auto sm:top-[38%] sm:w-[88%] sm:-translate-x-1/2" />
-      <b className="relative font-titre text-xl font-semibold tracking-tight [text-shadow:0_2px_12px_rgb(0_0_0/.5)]">{x.name}</b><span className="relative text-sm font-medium [text-shadow:0_1px_8px_rgb(0_0_0/.7)]">{x.short}</span>
+      <b className="relative font-titre text-xl font-extrabold tracking-tight [text-shadow:0_2px_12px_rgb(0_0_0/.5)]">{x.name}</b><span className="relative text-sm font-medium [text-shadow:0_1px_8px_rgb(0_0_0/.7)]">{x.short}</span>
     </Link>
   )
 }
 
-/** Barre propre à chaque univers. L'accueil et les pages communes n'en ont pas. */
+/** Barre propre à chaque univers : trois destinations du lieu, le panier et le compte. */
 function Barre({ u, compte }: { u: Univers; compte: string }) {
   const path = usePathname(), items: [string, string, typeof Store][] = {
     market: [['/supermarket', 'Produits', LayoutGrid], ['/boutiques', 'Boutiques', Store], ['/supermarket?promo=1', 'Promos', BadgePercent]] as [string, string, typeof Store][],
@@ -104,20 +105,28 @@ function Barre({ u, compte }: { u: Univers; compte: string }) {
     service: [['/services', 'Prestations', LayoutGrid], ['/services/devis', 'Devis', MessageSquareText], ['/compte/demandes', 'Demandes', FileText]] as [string, string, typeof Store][],
   }[u]
   return (
-    <nav aria-label={`Rapide, ${UNIVERS[u].name}`} data-u={u} className={`fixed inset-x-3 bottom-[max(0.6rem,env(safe-area-inset-bottom))] z-50 grid auto-cols-fr grid-flow-col rounded-[1.6rem] px-1 md:hidden ${u === 'service' ? 'verre-nuit' : 'verre text-vert'}`}>
+    <nav aria-label={`Rapide, ${UNIVERS[u].name}`} data-u={u} className={`dock ${u === 'service' ? 'dock-nuit' : ''}`}>
       {items.map(([h, l, Icon]) => <Tab key={h} href={h} label={l} Icon={Icon} on={h.split('?')[0] === path && !h.includes('?')} />)}
       {u !== 'service' && <CartButton tab />}
       <Tab href={compte} label="Compte" Icon={UserRound} on={false} />
     </nav>
   )
 }
-function Tab({ href, label, Icon, on }: { href: string; label: string; Icon: typeof Store; on: boolean }) {
+/** Accueil : sa propre barre, qui ne se mêle pas à celles des univers. */
+function BarreAccueil({ path, compte, ville }: { path: string; compte: string; ville: string | null }) {
   return (
-    <Link href={href} aria-current={on ? 'page' : undefined} className="group relative grid justify-items-center gap-1 pb-2 pt-2.5 text-[0.75rem] font-semibold transition active:scale-90">
-      <span className={`relative grid h-7 w-12 place-items-center rounded-xl transition duration-400 ease-ressort ${on ? 'bg-(--vif) text-(--vif-encre)' : ''}`}><Icon size={20} strokeWidth={on ? 2.4 : 2} /></span>{label}
-    </Link>
+    <nav aria-label="Rapide, accueil" className="dock">
+      <Tab href="/" label="Accueil" Icon={House} on={path === '/'} />
+      <Tab href="/promotions" label="Promos" Icon={BadgePercent} on={path === '/promotions'} />
+      <CartButton tab />
+      <button type="button" onClick={() => ouvrir('place')} aria-label={`Ville : ${ville ?? 'à choisir'}`} className="onglet"><MapPin size={22} /><span className="max-w-full truncate">{ville ?? 'Ma ville'}</span></button>
+      <Tab href={compte} label="Compte" Icon={UserRound} on={false} />
+    </nav>
   )
 }
+const Tab = ({ href, label, Icon, on }: { href: string; label: string; Icon: typeof Store; on: boolean }) => (
+  <Link href={href} aria-current={on ? 'page' : undefined} className="onglet"><Icon size={22} strokeWidth={on ? 2.5 : 2} />{label}</Link>
+)
 
 export function Modal({ label, close, children, wide }: { label: string; close: () => void; children: React.ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -147,15 +156,8 @@ function MenuPanel({ u, place, user, go, close }: { u: Univers | null; place: Pl
     </Modal>
   )
 }
-/** Le champ de l'accueil ouvre la recherche complète. */
-/** Quelques exemples défilent une fois, puis le champ se pose sur la question. */
-export function ChercherChamp({ className = '' }: { className?: string }) {
-  return (
-    <button onClick={() => ouvrir('search')} aria-label="Rechercher un produit, un plat ou un service" className={`chercher ${className}`}><Search size={21} className="shrink-0 text-vert" />
-      <span className="defiler" aria-hidden><span>{['Des mangues', 'Un alloco', 'Un site internet', 'Produit, plat ou service'].map((t) => <span key={t}>{t}</span>)}</span></span>
-    </button>
-  )
-}
+/** La loupe de l'accueil ouvre la recherche complète. */
+export const Loupe = () => <button type="button" onClick={() => ouvrir('search')} aria-label="Rechercher un produit, un plat ou un service" className="loupe"><Search size={21} /></button>
 export function PlaceChip({ label, dark }: { label: string | null; dark?: boolean }) {
   return <button onClick={() => ouvrir('place')} className={`inline-flex min-h-11 items-center gap-2 rounded-2xl px-4 text-[0.95rem] font-semibold transition active:scale-95 ${dark ? 'verre-nuit' : 'verre text-vert'}`}><MapPin size={17} />{label ? `Livré à ${label}` : 'Choisir ma ville'}<ChevronDown size={15} /></button>
 }

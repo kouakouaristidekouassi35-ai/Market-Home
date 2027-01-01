@@ -13,7 +13,7 @@ export function Footer({ settings: s, sandbox }: { settings: Record<string, stri
       <Mark className="tourne-vue pointer-events-none absolute -bottom-20 right-[-3rem] -z-10 h-[24rem] text-white/5" />
       <div className="page grid gap-12 pt-16 md:grid-cols-[1.3fr_2fr] md:pt-24">
         <div>
-          <p className="font-titre text-[clamp(2.4rem,5vw,4rem)] font-semibold leading-none tracking-[-0.04em]">Achetez.<br />Savourez.<br />Créez.</p>
+          <p className="font-titre text-[clamp(2.4rem,5vw,4rem)] font-extrabold leading-none tracking-[-0.04em]">Achetez.<br />Savourez.<br />Créez.</p>
           {contact.length > 0 && <ul className="mt-6 space-y-1.5">{contact.map(([h, l]) => <li key={h}><a href={h} className="inline-block py-1 underline decoration-lueur underline-offset-4">{l}</a></li>)}</ul>}
         </div>
         <div className="grid grid-cols-2 gap-8 sm:grid-cols-3">

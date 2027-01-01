@@ -82,7 +82,7 @@ export function CartButton({ tab = false }: { tab?: boolean }) {
   const badge = cart.count > 0 && <span key={cart.count} className="bat prix absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-lueur px-1 text-[0.75rem] font-bold text-vert-nuit shadow-[0_0_0_2px_#0f4430]">{cart.count}</span>
   const label = `Panier, ${cart.count} article${cart.count > 1 ? 's' : ''}`
   return tab ? (
-    <button onClick={() => setOpen(true)} aria-label={label} className="grid justify-items-center gap-1 pb-2 pt-2.5 text-[0.75rem] font-semibold transition active:scale-90"><span data-panier className="relative grid h-7 w-12 place-items-center"><ShoppingBag size={20} strokeWidth={2} />{badge}</span>Panier</button>
+    <button onClick={() => setOpen(true)} aria-label={label} className="onglet"><span data-panier className="relative"><ShoppingBag size={22} strokeWidth={2} />{badge}</span>Panier</button>
   ) : (
     <button onClick={() => setOpen(true)} aria-label={label} className="rond relative" data-panier><ShoppingBag size={21} strokeWidth={2} />{badge}</button>
   )
@@ -162,7 +162,7 @@ function Drawer() {
             </div>
             {cart.count === 0 ? (
               <div className="grid flex-1 place-content-center justify-items-center gap-4 px-8 text-center">
-                <Image src="/scene/ensemble.webp" alt="" width={1000} height={692} sizes="260px" className="flotte h-auto w-60" /><p className="font-titre text-2xl font-semibold tracking-tight text-vert">Rien dans le sac pour l’instant.</p>
+                <Image src="/scene/ensemble.webp" alt="" width={1000} height={692} sizes="260px" className="flotte h-auto w-60" /><p className="font-titre text-2xl font-extrabold tracking-tight text-vert">Rien dans le sac pour l’instant.</p>
                 <p className="text-gris">Courses et repas se retrouvent ici, dans un seul panier.</p>
                 <Link href="/supermarket" className="btn">Faire mes courses <ArrowRight size={18} /></Link>
                 <Link href="/food" className="btn btn-trait">Commander un repas <ArrowRight size={18} /></Link>

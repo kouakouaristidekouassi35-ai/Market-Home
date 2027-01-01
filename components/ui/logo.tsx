@@ -12,7 +12,7 @@ export function Logo({ className = '' }: { className?: string }) {
   return (
     <span className={`inline-flex items-center gap-2.5 ${className}`}>
       <Mark className="h-7 w-auto shrink-0" />
-      <span className="font-titre text-[1.12rem] font-semibold leading-none tracking-[-0.045em] whitespace-nowrap">Market Home</span>
+      <span className="font-titre text-[1.12rem] font-extrabold leading-none tracking-[-0.045em] whitespace-nowrap">Market Home</span>
     </span>
   )
 }

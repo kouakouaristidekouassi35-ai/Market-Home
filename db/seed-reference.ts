@@ -45,6 +45,7 @@ export async function seedReference(url: string) {
 
   const settings: [string, string, string, string][] = [
     ['demo_visible', 'Catalogue de démonstration visible', 'non', 'oui ou non. Affiche les produits, plats et vendeurs marqués « Démo ».'],
+    ['saison', 'Décor de saison', 'auto', 'auto : le décor suit le calendrier. aucun : pas de décor. Ou le nom d’une fête pour la forcer : nouvel-an, saint-valentin, femmes, ramadan, aid, paques, travail, tabaski, meres, independance, rentree, noel.'],
     ['support_phone', 'Téléphone du service client', '', 'Affiché en pied de page s’il est renseigné.'],
     ['support_email', 'Email du service client', '', 'Affiché en pied de page s’il est renseigné.'],
     ['support_whatsapp', 'WhatsApp du service client', '', 'Numéro au format 225XXXXXXXXXX.'],

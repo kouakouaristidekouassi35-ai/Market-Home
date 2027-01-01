@@ -13,6 +13,6 @@ export default async function Page() {
     <><h1 className="mb-5 text-3xl text-vert">Mes adresses</h1>
       <ul className="mb-6 grid gap-3">{list.map((a) => <li key={a.id} className="surface p-5"><p><b>{a.label}</b>{a.is_default && <span className="etiquette ml-2 bg-vert/10 text-vert">Par défaut</span>}</p><p>{a.full_name}, <span className="prix font-normal">{a.phone}</span></p><p className="text-gris">{[a.street, a.district, a.commune, a.city].filter(Boolean).join(', ')}{a.landmark && `. ${a.landmark}`}</p>
         <details className="mt-3"><summary className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">Modifier</summary><div className="pt-4"><Form action={saveAddress} submit="Enregistrer"><AddressFields cities={cities} a={a} me={me} />{def(a.is_default)}</Form><div className="mt-3"><RemoveAddress id={a.id} /></div></div></details></li>)}</ul>
-      <details className="surface p-5 sm:p-7" open={!list.length}><summary className="min-h-8 font-titre text-xl font-semibold text-vert">Ajouter une adresse</summary><div className="pt-5"><Form key={list.length} action={saveAddress} submit="Ajouter"><AddressFields cities={cities} me={me} />{def()}</Form></div></details></>
+      <details className="surface p-5 sm:p-7" open={!list.length}><summary className="min-h-8 font-titre text-xl font-extrabold text-vert">Ajouter une adresse</summary><div className="pt-5"><Form key={list.length} action={saveAddress} submit="Ajouter"><AddressFields cities={cities} me={me} />{def()}</Form></div></details></>
   )
 }
