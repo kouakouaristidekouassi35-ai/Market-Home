@@ -56,7 +56,7 @@ export async function placeOrder(userId: string, raw: unknown): Promise<{ url: s
       if (held.open >= 3) throw new Refuse('Vous avez déjà 3 commandes en attente de paiement. Payez-les ou annulez-les depuis votre compte avant d’en passer une autre.')
       if (held.unpaid >= 10) throw new Refuse('Trop de commandes sont restées impayées aujourd’hui. Réessayez demain ou contactez le service client.')
       if (isLive()) { // un abonnement de test ne permet pas de vendre pour de vrai
-        const ok = new Set((await tx`select id from partners p where is_house or exists (select 1 from subscriptions s where s.partner_id = p.id and s.status = 'succeeded' and not s.is_sandbox and s.period_end > now())`).map((r) => r.id))
+        const ok = new Set((await tx`select id from partners p where is_house or free_until > now() or exists (select 1 from subscriptions s where s.partner_id = p.id and s.status = 'succeeded' and not s.is_sandbox and s.period_end > now())`).map((r) => r.id))
         const no = cart.groups.find((g) => !ok.has(g.partnerId))
         if (no) throw new Refuse(`${no.vendor} ne prend pas de commande en ce moment.`)
       }

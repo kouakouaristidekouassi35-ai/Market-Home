@@ -376,6 +376,39 @@ describe('partenaire, livreur, administration', () => {
     await db`update partners set paid_until = ${kept.paid_until} where id = ${partnerId}`
     expect((await db`select paid_until > now() + interval '27 days' as ok from partners where id = ${partnerId}`)[0].ok).toBe(true)
   })
+  test('mois offert : en vente sans payer, même en réel, puis le mois payé s’ajoute à la suite et les rappels partent', async () => {
+    const w = await person('Maquis Offert'), png = new File([Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')], 'rccm.png', { type: 'image/png' })
+    await goes(as(w, () => applyPartner(null, form({ name: 'Maquis Offert', manager_name: 'Awa', phone: w.phone, email: 'v@test.local', city_id: String(abidjan), address: 'Rue des Jardins', type: 'restaurant', description: 'Un maquis de quartier bien tenu.', accept: 'on', documents: png }))))
+    const [{ partner_id: id }] = await db`select partner_id from partner_members where user_id = ${w.id}`
+    await expect(forUser(w.id, (tx) => tx`update partners set free_until = now() + interval '1 year' where id = ${id}`)).rejects.toThrow()
+    await db`update partners set status = 'approved' where id = ${id}`
+    await db`update partners set free_until = now() + interval '30 days', paid_until = now() + interval '30 days' where id = ${id}`
+    const [cat] = await db`select id from categories where universe = 'food' limit 1`
+    const [meal] = await db`insert into meals(partner_id, restaurant_id, category_id, slug, name, price) select ${id}, id, ${cat.id}, 'plat-offert', 'Plat offert', 2000 from restaurants where partner_id = ${id} returning id`
+    await db`insert into restaurant_hours(restaurant_id, weekday, opens, closes) select r.id, d, '00:00', '23:59:59' from restaurants r, generate_series(0, 6) d where r.partner_id = ${id}`
+    await db`insert into partner_zones(partner_id, zone_id) select ${id}, id from delivery_zones on conflict do nothing`
+    process.env.PAYMENT_MODE = 'live'
+    try {
+      const c = await person(), { placeOrder } = await import('@/lib/orders'), { quoteFor } = await import('@/app/actions'), { dropTestSubscriptions } = await import('@/lib/payments/subscriptions')
+      await dropTestSubscriptions()
+      const at = await address(c); expect((await as(c, () => addToCart({ mealId: meal.id, qty: 1 }))).error).toBeUndefined()
+      const q = await as(c, () => quoteFor(at))
+      const r = await as(c, () => placeOrder(c.id, { key: randomUUID(), addressId: at, modes: { [q.groups[0].key]: 'delivery' }, method: 'wave', expected: q.subtotal + q.groups[0].quote!.fee }))
+      expect(JSON.stringify(r)).not.toContain('ne prend pas de commande')
+    } finally { process.env.PAYMENT_MODE = 'sandbox' }
+    const tick = async (when: string) => {
+      await db`update partners set free_until = now() + ${when}::interval, paid_until = now() + ${when}::interval where id = ${id}`
+      for (let i = 0; i < 2; i++) await cron(new Request('http://t/', { headers: { authorization: 'Bearer cron-de-test' } }))
+      return db`select 1 from notifications where user_id = ${w.id} and title like '%ois offert%'`
+    }
+    expect(await tick('20 days')).toHaveLength(0)
+    expect(await pay(await subscribe(w))).toBe('succeeded')
+    expect((await db`select round(extract(epoch from paid_until - now()) / 86400)::int as j from partners where id = ${id}`)[0].j).toBeGreaterThan(47) // 20 jours offerts puis un mois
+    await db`delete from subscriptions where partner_id = ${id}`
+    expect(await tick('3 days')).toHaveLength(1)
+    expect(await tick('-1 minute')).toHaveLength(2)
+    expect(await db`select 1 from v_meals where id = ${meal.id}`).toHaveLength(0)
+  })
   test('la base refuse un saut de statut', async () => {
     const { p, orders: [o] } = await order(await person(), [(await variant(db`true`)).id])
     await pay(p)

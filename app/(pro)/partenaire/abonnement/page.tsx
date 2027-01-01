@@ -15,7 +15,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const [wait] = await forUser(u.id, (tx) => tx<Charge[]>`select * from subscriptions where partner_id = ${u.partnerId} and status in ('pending','processing') and provider <> 'sandbox' limit 1`)
   if (wait) await recheck(wait)
   const { p, list } = await forUser(u.id, async (tx) => ({
-    p: (await tx`select type, setting('market_place') = 'non' as ferme, status, is_house or is_demo as free, paid_until, coalesce(paid_until > now(), false) as active, commission_rate::float as rate, setting('abonnement_vendeur') as price from partners where id = ${u.partnerId}`)[0],
+    p: (await tx`select type, setting('market_place') = 'non' as ferme, status, is_house or is_demo as free, paid_until, coalesce(paid_until > now() and paid_until = free_until, false) as offert, coalesce(paid_until > now(), false) as active, commission_rate::float as rate, setting('abonnement_vendeur') as price from partners where id = ${u.partnerId}`)[0],
     list: await tx`select * from subscriptions where partner_id = ${u.partnerId} order by created_at desc limit 24`,
   }))
   const open = list.find((s) => ['pending', 'processing'].includes(s.status)), price = fcfa(readPrice(p.price)), methods = availableMethods()
@@ -27,11 +27,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       {paiement === 'echec' && !open && <p role="alert" className="mb-5 rounded-2xl bg-rouge/10 p-4 font-semibold text-rouge">Le paiement n’a pas abouti. Vous pouvez réessayer.</p>}
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <section className="rounded-[1.75rem] bg-vert p-6 text-creme sm:p-8">
-          <h2 className="text-xl">{p.active ? `En vente jusqu’au ${day(p.paid_until)}` : p.paid_until ? `Terminé depuis le ${day(p.paid_until)}` : 'Commencez à vendre'}</h2>
-          <p className="prix mt-3 text-4xl">{price}<span className="text-base font-normal"> par mois</span></p>
+          <h2 className="text-xl">{p.offert ? `Offert jusqu’au ${day(p.paid_until)}` : p.active ? `En vente jusqu’au ${day(p.paid_until)}` : p.paid_until ? `Terminé depuis le ${day(p.paid_until)}` : 'Commencez à vendre'}</h2>
+          <p className="prix mt-3 text-4xl">{price}<span className="text-base font-normal"> par mois{p.offert && ', ensuite'}</span></p>
           {p.status !== 'approved' ? <p className="mt-4 rounded-2xl bg-white/12 p-4">{p.status === 'pending' ? 'Rien à payer pour l’instant. L’abonnement se règle une fois votre dossier validé par Market Home.' : 'Votre commerce n’est pas validé : l’abonnement ne peut pas être réglé.'}</p>
             : <div className="mt-5">
-              <p className="mb-3 font-semibold">{p.active ? 'Ajouter un mois avec' : 'Payer un mois avec'}</p>
+              <p className="mb-3 font-semibold">{p.offert ? 'Payer le mois suivant avec' : p.active ? 'Ajouter un mois avec' : 'Payer un mois avec'}</p>
               {!isLive() && <p className="mb-4 flex gap-3 rounded-2xl bg-white/12 p-4 text-sm"><FlaskConical size={20} className="shrink-0" /><span><b>Paiement de test.</b> Aucun argent ne sera débité.</span></p>}
               {methods.some((m) => m.available) ? <Subscribe methods={methods} /> : <p className="rounded-2xl bg-white/12 p-4">Le paiement en ligne n’est pas encore ouvert. Vous serez prévenu dès qu’il l’est.</p>}
               {open?.redirect_url && <a href={open.redirect_url} className="mt-4 inline-flex min-h-11 items-center font-semibold underline underline-offset-4">Reprendre le paiement en cours</a>}

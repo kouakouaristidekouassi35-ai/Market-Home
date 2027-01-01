@@ -237,7 +237,7 @@ export async function purgeDemo(): R {
     }
     // Un abonnement réglé en mode test ne donne pas le droit de vendre pour de vrai
     await tx`delete from subscriptions where is_sandbox`
-    await tx`update partners p set paid_until = (select max(period_end) from subscriptions s where s.partner_id = p.id and s.status = 'succeeded') where paid_until is not null`
+    await tx`update partners p set paid_until = greatest(free_until, (select max(period_end) from subscriptions s where s.partner_id = p.id and s.status = 'succeeded')) where paid_until is not null`
     await tx`delete from payouts where partner_id in (select id from partners where is_demo)`
     for (const t of ['promotions', 'meals', 'products', 'partners', 'delivery_zones', 'services'] as const) await tx`delete from ${tx(t)} where is_demo`
     await tx`delete from media where credit is not null and not exists (select 1 from product_images p where p.media_id = media.id) and not exists (select 1 from meals m where m.image_id = media.id) and not exists (select 1 from restaurants r where r.cover_id = media.id) and not exists (select 1 from categories c where c.image_id = media.id) and not exists (select 1 from banners b where b.image_id = media.id)`
