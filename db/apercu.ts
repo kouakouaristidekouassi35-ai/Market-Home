@@ -4,11 +4,13 @@ import { seedDemo } from './seed-demo.ts'
 import { seedReference } from './seed-reference.ts'
 import { seedServices } from './seed-services.ts'
 
-// Prépare la base d'un aperçu avant sa compilation. Rejouable. Jamais avec de vrais paiements.
+// Prépare la base avant la compilation. Rejouable. En paiements réels : structure et données de référence seulement, jamais de démonstration.
 const url = ownerUrl(), { APP_DB_PASSWORD, PAYMENT_MODE } = process.env
-if (PAYMENT_MODE === 'live') throw new Error('Le catalogue de démonstration ne se charge pas sur un site en paiements réels')
 if (!url || !APP_DB_PASSWORD) throw new Error('Base non reliée : DATABASE_URL_UNPOOLED et APP_DB_PASSWORD sont requis')
 await migrate(url, APP_DB_PASSWORD)
 await seedReference(url)
-await seedDemo(url)
-await seedServices(url)
+if (PAYMENT_MODE === 'live') console.log('Paiements réels : aucune donnée de démonstration chargée')
+else {
+  await seedDemo(url)
+  await seedServices(url)
+}

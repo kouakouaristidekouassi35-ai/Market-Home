@@ -2,7 +2,7 @@
 
 Sans clés, le site utilise un prestataire de test interne : la page de paiement propose de simuler un succès ou un échec, et le webhook suit le même chemin signé que les vrais. Aucun argent ne circule.
 
-Les connecteurs SasPay, Wave et CinetPay sont écrits d'après leur documentation publique. **Ils n'ont jamais été essayés avec un vrai compte** : l'essai décrit plus bas est indispensable.
+Les connecteurs sont écrits d'après la documentation publique des prestataires. **SasPay** a été essayé avec un vrai compte (essai réel de 200 FCFA réussi le 31/12/2026). **Wave et CinetPay ne l'ont jamais été** : l'essai décrit plus bas est indispensable.
 
 ## Modèle économique
 

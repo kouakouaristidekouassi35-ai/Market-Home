@@ -9,7 +9,7 @@
 
 ## Aperçu sur Vercel et Neon
 
-Relier une base Neon au projet Vercel suffit : elle fournit `DATABASE_URL` et `DATABASE_URL_UNPOOLED`. Ajouter `APP_DB_PASSWORD`, `DB_PREPARE=non`, `DB_POOL=3`, `SITE_URL`, `PAYMENT_MODE=sandbox`, `SANDBOX_WEBHOOK_SECRET`, `CRON_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, avec la commande de compilation `npm run db:apercu && npm run build`. Le site remplace toujours le compte propriétaire par `mh_app`. `vercel.json` lance la tâche planifiée une fois par heure, pour laisser la base gratuite se mettre en veille ; passer à 5 minutes en production.
+Relier une base Neon au projet Vercel suffit : elle fournit `DATABASE_URL` et `DATABASE_URL_UNPOOLED`. Ajouter `APP_DB_PASSWORD`, `DB_PREPARE=non`, `DB_POOL=3`, `SITE_URL`, `PAYMENT_MODE=sandbox`, `SANDBOX_WEBHOOK_SECRET`, `CRON_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, avec la commande de compilation `npm run db:apercu && npm run build`. En `PAYMENT_MODE=live`, cette commande ne fait que la structure et les données de référence. Les préversions partagent la base du site : leur donner le même `PAYMENT_MODE=live`, sans les clés du prestataire, pour qu'aucun paiement n'y soit possible. Le site remplace toujours le compte propriétaire par `mh_app`. `vercel.json` lance la tâche planifiée une fois par heure, pour laisser la base gratuite se mettre en veille ; passer à 5 minutes en production.
 
 ## Sauvegardes
 
