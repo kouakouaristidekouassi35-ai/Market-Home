@@ -24,6 +24,13 @@ const config: NextConfig = {
     qualities: [60, 75],
     minimumCacheTTL: 2678400,
   },
+  // Anciennes adresses de markethome.app
+  redirects: async () => [
+    { source: '/marketplace/:rest*', destination: '/supermarket', permanent: true },
+    { source: '/boutique/:slug', destination: '/boutiques/:slug', permanent: true },
+    { source: '/restaurant/:slug', destination: '/food/restaurants/:slug', permanent: true },
+    { source: '/vendeur/:rest*', destination: '/partenaire', permanent: false },
+  ],
   headers: async () => [
     {
       source: '/:path*',

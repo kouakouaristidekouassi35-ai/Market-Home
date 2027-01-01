@@ -24,7 +24,7 @@ export async function seedReference(url: string) {
     ['Abidjan', 'District d’Abidjan', 5.36, -4.008, ['Abobo', 'Adjamé', 'Anyama', 'Attécoubé', 'Bingerville', 'Cocody', 'Koumassi', 'Marcory', 'Plateau', 'Port-Bouët', 'Songon', 'Treichville', 'Yopougon']],
     ['Bouaké', 'Vallée du Bandama', 7.69, -5.03, []], ['Yamoussoukro', 'District de Yamoussoukro', 6.82, -5.276, []], ['Daloa', 'Sassandra-Marahoué', 6.877, -6.45, []],
     ['San Pedro', 'Bas-Sassandra', 4.748, -6.636, []], ['Korhogo', 'Savanes', 9.458, -5.629, []], ['Man', 'Montagnes', 7.412, -7.554, []],
-    ['Gagnoa', 'Gôh-Djiboua', 6.131, -5.95, []], ['Abengourou', 'Comoé', 6.73, -3.496, []], ['Bondoukou', 'Zanzan', 8.04, -2.8, []],
+    ['Gagnoa', 'Gôh-Djiboua', 6.131, -5.95, []], ['Abengourou', 'Comoé', 6.73, -3.496, []], ['Bondoukou', 'Zanzan', 8.04, -2.8, []], ['Grand-Bassam', 'Sud-Comoé', 5.212, -3.739, []],
   ]
   for (const [i, [name, region, lat, lng, communes]] of cities.entries()) {
     const [c] = await sql`insert into cities ${sql({ name, slug: slugify(name), region, lat, lng, sort: i + 1 })} on conflict (slug) do update set slug = excluded.slug returning id`

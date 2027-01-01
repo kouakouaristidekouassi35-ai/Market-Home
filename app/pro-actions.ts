@@ -156,16 +156,19 @@ export async function makeAgent(id: string, _: State, f: FormData): Promise<Stat
     return { ok: 'Ce compte a maintenant accès à l’espace livreur.' }
   })
 }
-export async function resetLink(id: string): Promise<{ error?: string; url?: string }> {
+export async function resetLink(id: string): Promise<{ error?: string; url?: string; neuf?: boolean }> {
   const u = await requireStaff('users')
   if (!uuid(id)) return { error: 'Compte introuvable.' }
   const t = token()
   return staff(u.id, async (tx) => {
     if (!can(u, '*') && (await tx`select 1 from user_roles ur join roles r on r.key = ur.role where ur.user_id = ${id} and cardinality(r.permissions) > 0`).length) return { error: 'Seul un administrateur peut le faire pour un membre de l’équipe.' }
     await tx`delete from password_resets where user_id = ${id}`
-    await tx`insert into password_resets(token_hash, user_id, expires_at) values (${sha(t)}, ${id}, now() + interval '2 hours')`
+    // Un compte jamais ouvert (vendeur repris) reçoit un lien d'activation, à envoyer sans se presser
+    const [c] = await tx`select last_login_at is null as neuf from users where id = ${id} and status = 'active'`
+    if (!c) return { error: 'Ce compte n’est pas actif.' }
+    await tx`insert into password_resets(token_hash, user_id, expires_at) values (${sha(t)}, ${id}, now() + ${c.neuf ? '7 days' : '2 hours'}::interval)`
     await audit(tx, u.id, 'mot_de_passe.lien', 'users', id)
-    return { url: `${process.env.SITE_URL ?? ''}/reinitialiser/${t}` }
+    return { url: `${process.env.SITE_URL ?? ''}/reinitialiser/${t}`, neuf: c.neuf }
   })
 }
 export async function moderate(id: string, status: 'published' | 'hidden'): R {

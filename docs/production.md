@@ -11,6 +11,10 @@
 
 Relier une base Neon au projet Vercel suffit : elle fournit `DATABASE_URL` et `DATABASE_URL_UNPOOLED`. Ajouter `APP_DB_PASSWORD`, `DB_PREPARE=non`, `DB_POOL=3`, `SITE_URL`, `PAYMENT_MODE=sandbox`, `SANDBOX_WEBHOOK_SECRET`, `CRON_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, avec la commande de compilation `npm run db:apercu && npm run build`. En `PAYMENT_MODE=live`, cette commande ne fait que la structure et les données de référence. Les préversions partagent la base du site : leur donner le même `PAYMENT_MODE=live`, sans les clés du prestataire, pour qu'aucun paiement n'y soit possible. Le site remplace toujours le compte propriétaire par `mh_app`. `vercel.json` lance la tâche planifiée une fois par heure, pour laisser la base gratuite se mettre en veille ; passer à 5 minutes en production.
 
+## Reprendre les vendeurs de l'ancien site
+
+`REPRISE_URL` (adresse du catalogue public de l'ancien site) fait copier à la mise en ligne les vendeurs, articles et photos publiés (`db/reprise.ts`). Un vendeur déjà repris n'est jamais retouché. Rien n'est en vente avant son abonnement. Retirer la variable une fois la reprise faite. Les comptes, mots de passe et commandes ne sont pas repris : dans Clients, « Créer un lien de mot de passe » donne à chaque vendeur un lien d'activation valable 7 jours.
+
 ## Sauvegardes
 
 Les images et justificatifs sont dans la base : la sauvegarder suffit.

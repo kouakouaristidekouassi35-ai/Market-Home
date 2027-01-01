@@ -48,9 +48,10 @@ export const Payout = ({ partner }: { partner: string }) => <Act ask="Créer un 
 export const PaidOut = ({ id }: { id: string }) => <Ask label="Marquer payé" title="Référence du transfert" hint="Market Home n’envoie pas l’argent : effectuez le transfert, puis notez sa référence ici." submit="Enregistrer" run={(v) => payPayout(id, v)} />
 export const Suspend = ({ id, status }: { id: string; status: string }) => status === 'suspended' ? <Act run={() => setUserStatus(id, 'active')}>Réactiver le compte</Act> : <Act tone="btn-petit btn-rouge" ask="Suspendre ce compte ? La personne sera déconnectée." run={() => setUserStatus(id, 'suspended')}>Suspendre le compte</Act>
 export const Purge = () => <Act tone="btn-petit btn-rouge" ask="Supprimer définitivement tous les articles, vendeurs et zones « Démo », avec les commandes de test qui s’y rapportent ?" run={() => purgeDemo()}>Supprimer la démonstration</Act>
-export function ResetLink({ id }: { id: string }) {
-  const [url, setUrl] = useState('')
-  return <div className="grid gap-2"><Act tone="btn-petit btn-trait" run={async () => { const r = await resetLink(id); if (r.url) setUrl(r.url); return { error: r.error } }}>Créer un lien de mot de passe</Act>{url && <label className="text-sm">Valable 2 heures, une seule fois. Vérifiez l’identité de la personne avant de l’envoyer.<input readOnly className="champ mt-1" value={url} onFocus={(e) => e.target.select()} /></label>}</div>
+export function ResetLink({ id, phone }: { id: string; phone?: string | null }) {
+  const [{ url, neuf }, setLink] = useState<{ url?: string; neuf?: boolean }>({})
+  const message = neuf ? `Bonjour, voici votre lien personnel pour activer votre espace vendeur Market Home et choisir votre mot de passe. Il est valable 7 jours : ${url}` : `Bonjour, voici votre lien pour changer votre mot de passe Market Home. Il est valable 2 heures : ${url}`
+  return <div className="grid gap-2"><Act tone="btn-petit btn-trait" run={async () => { const r = await resetLink(id); if (r.url) setLink(r); return { error: r.error } }}>Créer un lien de mot de passe</Act>{url && <label className="text-sm">Valable {neuf ? '7 jours' : '2 heures'}, une seule fois. Vérifiez l’identité de la personne avant de l’envoyer.<input readOnly className="champ mt-1" value={url} onFocus={(e) => e.target.select()} /></label>}{url && phone && <a className="btn btn-petit" target="_blank" rel="noreferrer" href={`https://wa.me/${phone.replace(/\D/g, '')}?text=${encodeURIComponent(message)}`}>Envoyer par WhatsApp</a>}</div>
 }
 export function Remove({ space, resource, id, back }: { space: string; resource: string; id: string; back?: string }) {
   const router = useRouter()
