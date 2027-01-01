@@ -25,7 +25,7 @@ export const Demo = () => <span className="etiquette bg-white/90 text-encre shad
 export function Vide({ titre, children, action }: { titre: string; children?: React.ReactNode; action?: React.ReactNode }) {
   return (
     <div className="surface mx-auto grid max-w-xl text-encre justify-items-center gap-4 px-6 py-14 text-center">
-      <Image src="/scene/ensemble.webp" alt="" width={1000} height={692} sizes="240px" className="flotte -mt-4 h-auto w-52" />
+      <Image src="/photos/sac.webp" alt="" width={600} height={600} sizes="144px" className="h-36 w-36 rounded-full object-cover shadow-pose" />
       <h2 className="text-2xl text-vert">{titre}</h2>
       {children && <div className="text-gris">{children}</div>}
       {action}

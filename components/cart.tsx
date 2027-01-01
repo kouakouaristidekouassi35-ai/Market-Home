@@ -162,7 +162,7 @@ function Drawer() {
             </div>
             {cart.count === 0 ? (
               <div className="grid flex-1 place-content-center justify-items-center gap-4 px-8 text-center">
-                <Image src="/scene/ensemble.webp" alt="" width={1000} height={692} sizes="260px" className="flotte h-auto w-60" /><p className="font-titre text-2xl font-extrabold tracking-tight text-vert">Rien dans le sac pour l’instant.</p>
+                <Image src="/photos/sac.webp" alt="" width={600} height={600} sizes="176px" className="h-44 w-44 rounded-full object-cover shadow-pose" /><p className="font-titre text-2xl font-extrabold tracking-tight text-vert">Rien dans le sac pour l’instant.</p>
                 <p className="text-gris">Courses et repas se retrouvent ici, dans un seul panier.</p>
                 <Link href="/supermarket" className="btn">Faire mes courses <ArrowRight size={18} /></Link>
                 <Link href="/food" className="btn btn-trait">Commander un repas <ArrowRight size={18} /></Link>

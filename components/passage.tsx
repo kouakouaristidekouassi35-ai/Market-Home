@@ -31,8 +31,8 @@ export function Passage() {
       {vers && u && (
         <m.div aria-hidden className="pointer-events-none fixed inset-0 z-[95] grid place-content-center justify-items-center gap-4 text-white" style={{ background: u.ciel }}
           initial={{ clipPath: `circle(0% at ${vers.x}px ${vers.y}px)` }} animate={{ clipPath: `circle(150% at ${vers.x}px ${vers.y}px)` }} exit={{ opacity: 0, scale: 1.06 }} transition={{ duration: 0.55, ease: [0.5, 0, 0.1, 1] }}>
-          <m.span initial={{ scale: 0.6, rotate: -14, y: 40 }} animate={{ scale: 1, rotate: 0, y: 0 }} transition={{ type: 'spring', stiffness: 220, damping: 20 }}><Image src={u.image} alt="" width={u.w} height={u.h} sizes="320px" className="h-auto w-56 sm:w-72" /></m.span>
-          <span className="font-titre text-3xl font-extrabold tracking-tight">{u.name}</span>
+          <m.span className="absolute inset-0" initial={{ scale: 1.15 }} animate={{ scale: 1 }} transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}><Image src={u.image} alt="" fill sizes="100vw" className="object-cover brightness-50" /></m.span>
+          <span className="relative font-titre text-5xl font-black uppercase tracking-tight">{u.name}</span>
         </m.div>
       )}
     </AnimatePresence>

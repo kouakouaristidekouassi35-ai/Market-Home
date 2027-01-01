@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { ArrowRight, Check, ChevronLeft } from 'lucide-react'
 import { ServiceCard } from '@/components/cards'
-import { Objet } from '@/components/objet'
+import Image from 'next/image'
 import { Demo, Titre } from '@/components/ui/bits'
 import { listServices } from '@/lib/catalog'
 import { FAMILIES, fcfa } from '@/lib/format'
@@ -27,7 +27,7 @@ export default async function Page({ params }: P) {
             <p className="flex items-center gap-2 font-semibold text-[#7dffc4]">{FAMILIES[s.family]}{s.is_demo && <Demo />}</p>
             <Titre className="mt-2 text-[clamp(2.4rem,7vw,5rem)]">{s.name}</Titre><p className="mt-4 max-w-md text-xl text-white/85">{s.tagline}</p>
             <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3"><Link href={`/services/devis?prestation=${s.slug}`} className="btn btn-vif">Demander un devis <ArrowRight size={19} /></Link><span className="text-lg font-semibold">{s.price_from ? <>Dès <span className="prix">{fcfa(s.price_from)}</span></> : 'Prix sur devis'}</span></div></div>
-          <div className="relief order-first mx-auto w-[72%] max-w-md md:order-none md:w-[86%]"><span className="flotte block"><Objet shape={s.shape} ouvert /></span></div>
+          <div className="relative order-first aspect-[4/3] w-full overflow-hidden rounded-[2rem] md:order-none md:aspect-square"><Image src={`/photos/s-${s.shape}.webp`} alt="" fill preload sizes="(min-width: 768px) 44vw, 92vw" className="object-cover" /></div>
         </div>
       </section>
       <div className="page grid gap-10 pt-12 lg:grid-cols-[1.1fr_1fr] lg:gap-16">

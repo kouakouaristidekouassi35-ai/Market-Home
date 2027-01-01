@@ -13,7 +13,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ f
   const list = fam ? all.filter((s) => s.family === fam) : all, present = (Object.entries(FAMILIES)).filter(([k]) => all.some((s) => s.family === k))
   return (
     <>
-      <Tete u="service" titre="Vos idées prennent forme en ligne." texte="Sites, applications, image de marque, vidéo et visibilité, pensés pour les commerces d’ici."><Link href="/services/devis" className="btn btn-vif">Demander un devis <ArrowRight size={19} /></Link></Tete>
+      <Tete u="service" photo="bureau" titre="Votre vitrine en ligne" texte="Sites, applications, image de marque, vidéo et visibilité, pensés pour les commerces d’ici."><Link href="/services/devis" className="btn btn-vif">Demander un devis <ArrowRight size={19} /></Link></Tete>
       <div className="page pt-8">
         {present.length > 1 && <nav aria-label="Familles de services" className="defile mb-7 !gap-2 py-1">{[['', 'Tout'], ...present].map(([k, l]) => <Link key={k} href={k ? `/services?famille=${k}` : '/services'} scroll={false} replace aria-current={(fam ?? '') === k} className="inline-flex min-h-11 items-center rounded-2xl bg-white/8 px-4 font-semibold shadow-[inset_0_1px_0_rgb(170_255_216/.25)] transition duration-300 hover:bg-white/16 active:scale-95 aria-[current=true]:bg-[#7dffc4] aria-[current=true]:text-[#03150e]">{l}</Link>)}</nav>}
         {list.length ? <div className="grid gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">{list.map((s) => <ServiceCard key={s.id} s={s} />)}</div>

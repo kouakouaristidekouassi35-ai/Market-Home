@@ -1,20 +1,19 @@
 /** Décor de saison. Tout se calcule à partir de la date d'Abidjan (UTC+0) : rien à changer d'une année à l'autre. */
-export type Orn = 'etoile' | 'boule' | 'ampoule' | 'coeur' | 'fleur' | 'lanterne' | 'croissant' | 'oeuf' | 'fanion' | 'crayon' | 'avion' | 'flocon' | 'confetti' | 'petale' | 'feu'
-export type Saison = { nom: string; timbre: [string, string]; teintes: [string, string, string]; guirlande: Orn[]; pluie: Orn[] }
+export type Saison = { nom: string; timbre: [string, string]; photo: string; mode: 'lumiere' | 'objet' }
 
 export const SAISONS = {
-  'nouvel-an': { nom: 'Nouvel An', timbre: ['Bonne année', '{annee}'], teintes: ['#ffd66b', '#ff8a3d', '#7dffc4'], guirlande: ['boule', 'etoile', 'boule'], pluie: ['confetti', 'feu', 'etoile', 'confetti'] },
-  'saint-valentin': { nom: 'Saint-Valentin', timbre: ['Avec amour', '14 février'], teintes: ['#ff6b81', '#ffc2cc', '#ffd66b'], guirlande: ['coeur'], pluie: ['coeur', 'petale'] },
-  femmes: { nom: 'Journée des droits des femmes', timbre: ['À vous toutes', '8 mars'], teintes: ['#c58bff', '#ffd66b', '#ff9ec4'], guirlande: ['fleur'], pluie: ['petale', 'fleur'] },
-  ramadan: { nom: 'Ramadan', timbre: ['Bon', 'Ramadan'], teintes: ['#ffd66b', '#7dffc4', '#fff3cf'], guirlande: ['lanterne', 'etoile', 'croissant', 'etoile'], pluie: ['etoile'] },
-  aid: { nom: 'Aïd el-Fitr', timbre: ['Bonne fête', 'de l’Aïd'], teintes: ['#ffd66b', '#7dffc4', '#ff8a3d'], guirlande: ['croissant', 'etoile', 'lanterne'], pluie: ['confetti', 'etoile'] },
-  paques: { nom: 'Pâques', timbre: ['Joyeuses', 'Pâques'], teintes: ['#ffd66b', '#ff9ec4', '#8fe0ff'], guirlande: ['oeuf'], pluie: ['petale', 'oeuf', 'petale'] },
-  travail: { nom: 'Fête du Travail', timbre: ['Bonne fête', 'du Travail'], teintes: ['#ff8a3d', '#ffffff', '#2fcf8a'], guirlande: ['fanion'], pluie: ['confetti', 'fleur', 'confetti'] },
-  tabaski: { nom: 'Tabaski', timbre: ['Bonne fête', 'de Tabaski'], teintes: ['#ffd66b', '#2fcf8a', '#fff3cf'], guirlande: ['lanterne', 'croissant', 'etoile'], pluie: ['etoile', 'confetti'] },
-  meres: { nom: 'Fête des Mères', timbre: ['Bonne fête', 'maman'], teintes: ['#ff9ec4', '#ffd66b', '#ff6b81'], guirlande: ['fleur', 'coeur'], pluie: ['petale', 'coeur', 'petale'] },
-  independance: { nom: 'Fête de l’Indépendance', timbre: ['Bonne fête', '7 août'], teintes: ['#ff8a3d', '#ffffff', '#2fcf8a'], guirlande: ['fanion'], pluie: ['confetti', 'confetti', 'etoile'] },
-  rentree: { nom: 'Rentrée', timbre: ['Bonne', 'rentrée'], teintes: ['#ffd66b', '#8fe0ff', '#ff8a3d'], guirlande: ['crayon', 'etoile'], pluie: ['avion', 'etoile'] },
-  noel: { nom: 'Noël', timbre: ['Joyeux', 'Noël'], teintes: ['#ff5a4d', '#ffd66b', '#7dffc4'], guirlande: ['ampoule', 'ampoule', 'boule'], pluie: ['flocon'] },
+  'nouvel-an': { nom: 'Nouvel An', timbre: ['Bonne année', '{annee}'], photo: 'feux', mode: 'lumiere' },
+  'saint-valentin': { nom: 'Saint-Valentin', timbre: ['Avec amour', '14 février'], photo: 'rose', mode: 'objet' },
+  femmes: { nom: 'Journée des droits des femmes', timbre: ['À vous toutes', '8 mars'], photo: 'gerbera', mode: 'objet' },
+  ramadan: { nom: 'Ramadan', timbre: ['Bon', 'Ramadan'], photo: 'lanterne', mode: 'objet' },
+  aid: { nom: 'Aïd el-Fitr', timbre: ['Bonne fête', 'de l’Aïd'], photo: 'lumieres', mode: 'lumiere' },
+  paques: { nom: 'Pâques', timbre: ['Joyeuses', 'Pâques'], photo: 'oeufs', mode: 'objet' },
+  travail: { nom: 'Fête du Travail', timbre: ['Bonne fête', 'du Travail'], photo: 'etincelles', mode: 'lumiere' },
+  tabaski: { nom: 'Tabaski', timbre: ['Bonne fête', 'de Tabaski'], photo: 'lanterne-nuit', mode: 'objet' },
+  meres: { nom: 'Fête des Mères', timbre: ['Bonne fête', 'maman'], photo: 'tulipes', mode: 'objet' },
+  independance: { nom: 'Fête de l’Indépendance', timbre: ['Bonne fête', '7 août'], photo: 'feu', mode: 'lumiere' },
+  rentree: { nom: 'Rentrée', timbre: ['Bonne', 'rentrée'], photo: 'craies', mode: 'objet' },
+  noel: { nom: 'Noël', timbre: ['Joyeux', 'Noël'], photo: 'guirlande', mode: 'lumiere' },
 } satisfies Record<string, Saison>
 export type CleSaison = keyof typeof SAISONS
 

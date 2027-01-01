@@ -43,14 +43,10 @@ test('aucun lien mort', async ({ page, request }, info) => {
   expect(seen.size).toBeGreaterThan(80)
   expect(bad).toEqual([])
 })
-test('trois univers, chacun sa navigation, et l’accueil la sienne', async ({ page }, info) => {
+test('trois univers, chacun sa navigation, et aucune barre basse sur l’accueil', async ({ page }, info) => {
   await quiet(page); await page.goto('/')
   const barre = page.getByRole('navigation', { name: /^Rapide/ })
-  if (info.project.name === 'telephone') {
-    await expect(barre).toHaveAccessibleName('Rapide, accueil')
-    await expect(barre.getByRole('link', { name: 'Accueil' })).toHaveAttribute('aria-current', 'page')
-    await expect(barre.getByRole('link', { name: 'Promos' })).toBeVisible()
-  }
+  await expect(barre).toHaveCount(0)
   for (const [k, onglet, url, lien] of [['market', 'Market Place', '/supermarket', 'Boutiques'], ['food', 'Mark Food', '/food', 'Restaurants'], ['service', 'Service', '/services', 'Devis']]) {
     await page.goto('/')
     await expect(async () => { await page.getByRole('tab', { name: onglet }).click(); await expect(page.getByRole('tabpanel', { name: onglet })).toBeVisible({ timeout: 500 }) }).toPass({ timeout: 10000 })

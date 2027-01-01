@@ -15,7 +15,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
     <section data-ton="nuit" className="relative isolate overflow-hidden pb-10 pt-24 sm:pt-32" style={{ background: UNIVERS.service.ciel }}><span aria-hidden className="trame absolute inset-0 -z-10" />
       <div className="page grid gap-8 lg:grid-cols-[1fr_1.15fr] lg:gap-16">
         <div><Titre className="max-w-[10ch] text-[clamp(2.5rem,8vw,5.4rem)]">Parlez-nous de votre projet.</Titre><p className="mt-4 max-w-md text-lg text-white/85">Vous recevez un numéro de demande tout de suite, puis une réponse de l’équipe. Aucun paiement à cette étape.</p>
-          <Image src="/scene/service.webp" alt="" width={1000} height={760} sizes="40vw" className="flotte mt-8 hidden h-auto w-[82%] lg:block" /></div>
+          <Image src="/photos/designer.webp" alt="" width={1200} height={960} sizes="40vw" className="mt-8 hidden h-auto w-[82%] rounded-[2rem] lg:block" /></div>
         <div className="verre rounded-[2rem] p-5 text-encre sm:p-8">
           <Form action={requestQuote} submit="Envoyer ma demande" tone="btn-vif">
             <ChoiceField name="service" label="Prestation" empty="Je ne sais pas encore" value={list.find((s) => s.slug === prestation)?.id} options={list.map((s) => [s.id, s.name])} />

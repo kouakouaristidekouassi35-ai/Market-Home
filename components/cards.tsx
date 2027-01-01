@@ -8,7 +8,6 @@ import { toggleFavorite } from '@/app/actions'
 import type { Meal, Product, Restaurant, Service, Shop } from '@/lib/catalog'
 import { FAMILIES, PARTNER_TYPES, fcfa, minutes } from '@/lib/format'
 import { useCart } from './cart'
-import { Objet } from './objet'
 import { Demo, Note, Ouvert, Prix, Promo } from './ui/bits'
 import { Mark } from './ui/logo'
 import { Photo } from './ui/photo'
@@ -142,7 +141,7 @@ export function ShopCard({ s }: { s: Shop }) {
 export function ServiceCard({ s }: { s: Service }) {
   return (
     <article className="carte-service relief lever group flex h-full flex-col p-5 sm:p-6"><span className="reflet" />
-      <Objet shape={s.shape} className="mx-auto mb-6 mt-2 w-[74%] max-w-60" />
+      <span className="relative -mx-2 -mt-2 mb-5 block aspect-[4/3] overflow-hidden rounded-[1.3rem]"><Image src={`/photos/s-${s.shape}.webp`} alt="" fill sizes="(min-width: 1024px) 30vw, 92vw" className="object-cover transition duration-700 ease-sortie group-hover:scale-105" /></span>
       <div className="flex items-center justify-between gap-2"><span className="text-sm font-semibold text-[#7dffc4]">{FAMILIES[s.family]}</span>{s.is_demo && <Demo />}</div>
       <h3 className="mt-1.5 text-2xl"><Link href={`/services/${s.slug}`} className="after:absolute after:inset-0 after:content-['']">{s.name}</Link></h3>
       <p className="mt-2 text-[#c2ddd0]">{s.tagline}</p>
@@ -150,13 +149,12 @@ export function ServiceCard({ s }: { s: Service }) {
     </article>
   )
 }
-/** Accueil : le produit détouré posé sur du blanc, le prix, un bouton. */
-export function ArticleSimple({ href, nom, photo, coupe, detail, prix, des, choix, demo, off, variantId, mealId, i = 0 }: { href: string; nom: string; photo: string | null; coupe?: string; detail: string; prix: { price: number; base_price: number; percent: number | null }; des?: boolean; choix: boolean; demo: boolean; off: boolean; variantId?: string; mealId?: string; i?: number }) {
+/** Accueil : la vraie photo du produit, le prix, un bouton. */
+export function ArticleSimple({ href, nom, photo, detail, prix, des, choix, demo, off, variantId, mealId, i = 0 }: { href: string; nom: string; photo: string | null; detail: string; prix: { price: number; base_price: number; percent: number | null }; des?: boolean; choix: boolean; demo: boolean; off: boolean; variantId?: string; mealId?: string; i?: number }) {
   return (
     <article data-envol data-u={mealId ? 'food' : 'market'} className="article surgir group" style={{ '--i': i } as React.CSSProperties}>
       <Link href={href} tabIndex={-1} aria-hidden data-photo className={`relative block aspect-square ${off ? 'grayscale-75' : ''}`}>
-        {coupe ? <span className="pose"><Image src={`/detoure/${coupe}.webp`} alt="" width={560} height={560} sizes="(min-width: 1024px) 15vw, 40vw" className="h-full w-full object-contain" /></span>
-          : <span className="absolute inset-0 overflow-hidden rounded-2xl"><Photo id={photo} alt="" sizes="(min-width: 1024px) 15vw, 40vw" /></span>}
+        <span className="absolute inset-0 overflow-hidden rounded-2xl"><Photo id={photo} alt="" sizes="(min-width: 1024px) 15vw, 40vw" /></span>
       </Link>
       {prix.percent != null && <span className="absolute left-2.5 top-2.5"><Promo percent={prix.percent} /></span>}
       <h3 className="mt-2 line-clamp-2 min-h-[2.5em] px-1 text-base leading-tight"><Link href={href} className="after:absolute after:inset-0 after:content-['']">{nom}</Link></h3>

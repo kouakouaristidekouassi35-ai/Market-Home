@@ -21,7 +21,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
   const cat = cats.find((c) => c.slug === f.cat)
   return (
     <>
-      <Tete key={cat?.slug} u="market" titre={cat ? cat.name : 'Vos boutiques, à portée de main.'} texte={cat?.description ?? 'Produits du quotidien et trouvailles ivoiriennes, réunis dans un seul panier.'} place={place && (place.commune?.name ?? place.city.name)} />
+      <Tete key={cat?.slug} u="market" photo="etal" titre={cat ? cat.name : 'Au marché'} texte={cat?.description ?? 'Produits du quotidien et trouvailles ivoiriennes, réunis dans un seul panier.'} place={place && (place.commune?.name ?? place.city.name)} />
       <div className="page pt-6">
         <Suspense><Filters cats={cats.filter((c) => c.count > 0)} total={total} noun={['produit', 'produits']} sorts={[['', 'Sélection'], ['prix', 'Prix croissant'], ['prix-desc', 'Prix décroissant'], ['nouveau', 'Nouveautés'], ['nom', 'De A à Z']]}
           toggles={[['promo', 'En promotion'], ['stock', 'En stock'], ['local', 'Produit en Côte d’Ivoire']]}>
