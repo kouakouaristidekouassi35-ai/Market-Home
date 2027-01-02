@@ -435,6 +435,20 @@ describe('partenaire, livreur, administration', () => {
     expect(last?.error).toMatch(/Trop de tentatives/)
   })
 })
+test('secours administrateur : le lien sert une fois, débloque la connexion, et un lien périmé ne fait rien', async () => {
+  const { lienAdmin } = await import('../../db/acces-admin'), { resetPassword } = await import('@/app/actions'), { sha, token } = await import('@/lib/auth')
+  const t = token(), fin = new Date(Date.now() + 36e5).toISOString(), vieux = token()
+  await lienAdmin(ADMIN_URL, `${sha(vieux)}@${new Date(Date.now() - 1000).toISOString()}`)
+  expect(await db`select 1 from password_resets where token_hash = ${sha(vieux)}`).toHaveLength(0)
+  for (let i = 0; i < 2; i++) await lienAdmin(ADMIN_URL, `${sha(t)}@${fin}`)
+  g.__jar = new Map(); g.__ip = 251
+  for (let i = 0; i < 9; i++) await login(null, form({ id: STAFF.email, password: 'faux' }))
+  expect(await goes(resetPassword(null, form({ token: t, password: STAFF.password })))).toContain('/connexion')
+  await lienAdmin(ADMIN_URL, `${sha(t)}@${fin}`) // une nouvelle mise en ligne ne le rouvre pas
+  expect(await resetPassword(null, form({ token: t, password: 'autremotdepasse' }))).toHaveProperty('error')
+  g.__jar = new Map()
+  expect(await goes(login(null, form({ id: STAFF.email, password: STAFF.password })))).toBe('/admin')
+})
 test('expireOrders ne touche pas aux commandes payées', async () => {
   const { p, orders: [o] } = await order(await person(), [(await variant(db`true`)).id])
   await pay(p); await expireOrders()

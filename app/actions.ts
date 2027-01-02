@@ -150,6 +150,7 @@ export async function resetPassword(_: State, f: FormData): Promise<State> {
     if (!r) return false
     await tx`update users set password_hash = ${hash} where id = ${r.user_id}`
     await tx`delete from sessions where user_id = ${r.user_id}`
+    await tx`delete from rate_limits where key = ${`login:${sha(r.user_id)}`}` // les essais ratés ne bloquent plus
     await audit(tx, r.user_id, 'mot_de_passe.reinitialise', 'users', r.user_id)
     return true
   })
